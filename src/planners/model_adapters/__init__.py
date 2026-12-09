@@ -11,7 +11,7 @@ __all__ = [
 
 def __getattr__(name):
     # Diffusion adapter is imported lazily so the PLUTO path never needs the
-    # diffusion_planner package.
+    # Diffusion Planner modules (src/models/diffusion_planner).
     if name == "DiffusionModelAdapter":
         from .diffusion_adapter import DiffusionModelAdapter
 

@@ -5,11 +5,11 @@ import torch.nn as nn
 from timm.models.layers import Mlp
 from timm.layers import DropPath
 
-from diffusion_planner.model.diffusion_utils.sampling import dpm_sampler
-from diffusion_planner.model.diffusion_utils.sde import SDE, VPSDE_linear
-from diffusion_planner.utils.normalizer import ObservationNormalizer, StateNormalizer
-from diffusion_planner.model.module.mixer import MixerBlock
-from diffusion_planner.model.module.dit import TimestepEmbedder, DiTBlock, FinalLayer
+from src.models.diffusion_planner.diffusion_utils.sampling import dpm_sampler
+from src.models.diffusion_planner.diffusion_utils.sde import SDE, VPSDE_linear
+from src.models.diffusion_planner.normalizer import ObservationNormalizer, StateNormalizer
+from src.models.diffusion_planner.modules.mixer import MixerBlock
+from src.models.diffusion_planner.modules.dit import TimestepEmbedder, DiTBlock, FinalLayer
 
 
 class Decoder(nn.Module):

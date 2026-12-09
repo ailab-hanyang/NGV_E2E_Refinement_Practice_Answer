@@ -23,9 +23,9 @@ from nuplan.planning.simulation.planner.abstract_planner import (
 )
 from nuplan.planning.simulation.trajectory.trajectory_sampling import TrajectorySampling
 
-from diffusion_planner.data_process.data_processor import DataProcessor
-from diffusion_planner.model.diffusion_planner import Diffusion_Planner
-from diffusion_planner.utils.config import Config
+from src.feature_builders.diffusion_planner.data_processor import DataProcessor
+from src.models.diffusion_planner.diffusion_planner_model import Diffusion_Planner
+from src.models.diffusion_planner.config import Config
 
 from src.feature_builders.pluto_feature_builder import PlutoFeatureBuilder
 

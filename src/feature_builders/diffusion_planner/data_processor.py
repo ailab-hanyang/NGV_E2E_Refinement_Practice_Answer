@@ -3,16 +3,16 @@ from tqdm import tqdm
 
 from nuplan.common.actor_state.state_representation import Point2D
 
-from diffusion_planner.data_process.roadblock_utils import route_roadblock_correction
-from diffusion_planner.data_process.agent_process import (
+from src.feature_builders.diffusion_planner.roadblock_utils import route_roadblock_correction
+from src.feature_builders.diffusion_planner.agent_process import (
 agent_past_process, 
 sampled_tracked_objects_to_array_list,
 sampled_static_objects_to_array_list,
 agent_future_process
 )
-from diffusion_planner.data_process.map_process import get_neighbor_vector_set_map, map_process
-from diffusion_planner.data_process.ego_process import get_ego_past_array_from_scenario, get_ego_future_array_from_scenario, calculate_additional_ego_states, sampled_past_ego_states_to_array
-from diffusion_planner.data_process.utils import convert_to_model_inputs
+from src.feature_builders.diffusion_planner.map_process import get_neighbor_vector_set_map, map_process
+from src.feature_builders.diffusion_planner.ego_process import get_ego_past_array_from_scenario, get_ego_future_array_from_scenario, calculate_additional_ego_states, sampled_past_ego_states_to_array
+from src.feature_builders.diffusion_planner.utils import convert_to_model_inputs
 
 from nuplan.planning.training.preprocessing.features.trajectory_utils import convert_absolute_to_relative_poses
 

@@ -1213,7 +1213,7 @@ def capture_denoising_steps(adapter, planner_input, initialization, seed: Option
     import numpy as np
     import torch
 
-    import diffusion_planner.model.module.decoder as decoder_module
+    import src.models.diffusion_planner.modules.decoder as decoder_module
 
     original = decoder_module.dpm_sampler
     captured: List["torch.Tensor"] = []

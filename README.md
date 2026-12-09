@@ -211,9 +211,9 @@ src/                    실습용 planner 와 평가 코드
   planners/refinement_planner.py    실습 2·3 의 planner (ML 추론 → 후처리 → 채점)
   planners/evaluator/               nuPlan 공식 지표 채점기
   planners/utils/mpc_interface.py   MPC 솔버를 부르는 부분
+  models/                           PLUTO · Diffusion Planner 모델
   feature_builders/                 모델 입력 생성과 화면 렌더링
 Trajectory_refinement/  MPC 솔버와 그 정답 파일 (acados 도 실습 0 에서 이 아래에 설치됩니다)
-diffusion_planner/      Diffusion Planner 모델
 nuplan/                 nuPlan devkit (저장소에 함께 들어 있습니다)
 script/                 환경 구성 · 빌드 · 실행 스크립트
 data/                   주행 로그 · 지도 · 모델 · 실행 결과 (Google Drive 에서 받습니다)

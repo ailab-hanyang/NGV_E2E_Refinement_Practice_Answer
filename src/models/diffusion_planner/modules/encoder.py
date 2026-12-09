@@ -3,7 +3,7 @@ import torch.nn as nn
 from timm.models.layers import Mlp
 from timm.layers import DropPath
 
-from diffusion_planner.model.module.mixer import MixerBlock
+from src.models.diffusion_planner.modules.mixer import MixerBlock
 
 
 class Encoder(nn.Module):

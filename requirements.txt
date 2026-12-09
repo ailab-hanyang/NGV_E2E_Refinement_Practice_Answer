@@ -63,8 +63,8 @@ pytorch-lightning==2.0.1
 torchmetrics==0.10.2  # PL 2.x 는 상한이 없어 최신을 끌어오므로 고정
 
 # 모델 / feature builder / 렌더링
-timm==1.0.20    # src/models/pluto/layers/*, diffusion_planner/model/module/*
-einops          # diffusion_planner
+timm==1.0.20    # src/models/pluto/layers/*, src/models/diffusion_planner/modules/*
+einops          # src/models/diffusion_planner
 numba           # src/feature_builders/common.py
 imageio         # mp4 저장
 imageio-ffmpeg  # imageio 의 mp4 인코더

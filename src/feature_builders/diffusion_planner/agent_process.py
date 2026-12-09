@@ -13,7 +13,7 @@ from nuplan.planning.training.preprocessing.utils.agents_preprocessing import Ag
 from nuplan.common.actor_state.tracked_objects_types import TrackedObjectType
 from nuplan.planning.simulation.observation.observation_type import DetectionsTracks
 
-from diffusion_planner.data_process.utils import convert_absolute_quantities_to_relative
+from src.feature_builders.diffusion_planner.utils import convert_absolute_quantities_to_relative
 
 # =====================
 # 1. Get list of agent array from raw data
