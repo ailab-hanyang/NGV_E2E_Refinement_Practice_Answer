@@ -1,3 +1,10 @@
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="practice/assets/ailab_logo.png" alt="AI:LAB Automotive Intelligence" height="90"></td>
+    <td align="center" width="50%"><img src="practice/assets/ngv_logo.jpg" alt="Hyundai NGV" height="90"></td>
+  </tr>
+</table>
+
 # NGV E2E Refinement Practice — 정답
 
 학습 기반(ML) 자율주행 planner 가 만든 궤적을 **평가하고, 다듬어 보는** 실습의 정답 저장소입니다.
