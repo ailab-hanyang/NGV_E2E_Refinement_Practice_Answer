@@ -1,11 +1,6 @@
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="practice/assets/ailab_logo.png" alt="AI:LAB Automotive Intelligence" height="90"></td>
-    <td align="center" width="50%"><img src="practice/assets/ngv_logo.png" alt="Hyundai NGV" height="140"></td>
-  </tr>
-</table>
-
 # NGV E2E Refinement Practice — 정답
+
+![AI:LAB Automotive Intelligence | Hyundai NGV](practice/assets/logo_banner.png)
 
 학습 기반(ML) 자율주행 planner 가 만든 궤적을 **평가하고, 다듬어 보는** 실습의 정답 저장소입니다.
 실습 저장소와 코드가 같고, 여기에 빈칸의 정답과 해설이 더해져 있습니다. 정답 파일이 어디에
