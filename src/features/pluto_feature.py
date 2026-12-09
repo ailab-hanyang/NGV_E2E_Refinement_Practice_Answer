@@ -31,8 +31,6 @@ class PlutoFeature(AbstractModelFeature):
             pad_keys.append("reference_line")
         if "static_objects" in feature_list[0].data:
             pad_keys.append("static_objects")
-        if "cost_maps" in feature_list[0].data:
-            stack_keys.append("cost_maps")
 
         if feature_list[0].data_n is not None:
             for key in pad_keys:

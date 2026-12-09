@@ -30,7 +30,6 @@ from nuplan.planning.training.preprocessing.features.abstract_model_feature impo
 from shapely import LineString, Point
 
 from src.features.pluto_feature import PlutoFeature
-from src.scenario_manager.cost_map_manager import CostMapManager
 from src.scenario_manager.scenario_manager import OccupancyType, ScenarioManager
 from . import common
 
@@ -220,7 +219,7 @@ class PlutoFeatureBuilder(AbstractFeatureBuilder):
         )
 
         ego_features = self._get_ego_features(ego_states=ego_state_list)
-        agent_features, agent_tokens, agents_polygon = self._get_agent_features(
+        agent_features, agent_tokens = self._get_agent_features(
             query_xy=query_xy,
             present_idx=present_idx,
             tracked_objects_list=tracked_objects_list,
@@ -262,22 +261,6 @@ class PlutoFeatureBuilder(AbstractFeatureBuilder):
             data["agent"]["valid_mask"][0, self.history_samples + 1 :] = data["causal"][
                 "fixed_ego_future_valid_mask"
             ]
-
-            cost_map_manager = CostMapManager(
-                origin=present_ego_state.rear_axle.array,
-                angle=present_ego_state.rear_axle.heading,
-                height=600,
-                width=600,
-                resolution=0.2,
-                map_api=map_api,
-            )
-            cost_maps = cost_map_manager.build_cost_maps(
-                static_objects=tracked_objects_list[present_idx].get_static_objects(),
-                agents=agent_features,
-                agents_polygon=agents_polygon,
-                route_roadblock_ids=set(route_roadblocks_ids),
-            )
-            data["cost_maps"] = cost_maps["cost_maps"]
 
         if self.build_reference_line:
             data["reference_line"] = self._get_reference_line_feature(
@@ -438,7 +421,6 @@ class PlutoFeatureBuilder(AbstractFeatureBuilder):
         shape = np.zeros((N, T, 2), dtype=np.float64)
         category = np.zeros((N,), dtype=np.int8)
         valid_mask = np.zeros((N, T), dtype=np.bool)
-        polygon = [None] * N
 
         if N == 0 or self.disable_agent:
             return (
@@ -450,7 +432,6 @@ class PlutoFeatureBuilder(AbstractFeatureBuilder):
                     "category": category,
                     "valid_mask": valid_mask,
                 },
-                [],
                 [],
             )
 
@@ -478,7 +459,6 @@ class PlutoFeatureBuilder(AbstractFeatureBuilder):
                     category[idx] = self.interested_objects_types.index(
                         agent.tracked_object_type
                     )
-                    polygon[idx] = agent.box.geometry
 
         agent_features = {
             "position": position,
@@ -489,7 +469,7 @@ class PlutoFeatureBuilder(AbstractFeatureBuilder):
             "valid_mask": valid_mask,
         }
 
-        return agent_features, list(agent_ids_sorted), polygon
+        return agent_features, list(agent_ids_sorted)
 
     def _get_static_objects_features(
         self,
