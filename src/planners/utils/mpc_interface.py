@@ -40,7 +40,7 @@ _SO_NAME = "libacados_ocp_solver_kinematic_model.so"
 #: src/planners/utils/mpc_interface.py → parents[3] 이 저장소 루트다.
 _SO_PATH = (
     Path(__file__).resolve().parents[3]
-    / "Trajectory_refinement" / "refinementMPC" / "c_generated_code" / _SO_NAME
+    / "src" / "lib" / "Trajectory_refinement" / "refinementMPC" / "c_generated_code" / _SO_NAME
 )
 
 

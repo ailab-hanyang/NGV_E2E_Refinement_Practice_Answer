@@ -88,10 +88,12 @@ def bootstrap(verbose: bool = True) -> Path:
     os.environ["PRACTICE_MODEL_ROOT"] = str(repo / "data/model")
     os.environ["HYDRA_FULL_ERROR"] = "1"
 
-    # 벤더링된 nuplan/ 이 pip 설치본을 가리도록 저장소 루트를 맨 앞에 둔다.
-    if str(repo) in sys.path:
-        sys.path.remove(str(repo))
-    sys.path.insert(0, str(repo))
+    # src/lib 의 nuplan, Trajectory_refinement 는 최상위 패키지로 import 한다.
+    # nuplan_env.sh 와 같은 순서: src/lib, 저장소 루트.
+    for path in (repo, repo / "src/lib"):
+        if str(path) in sys.path:
+            sys.path.remove(str(path))
+        sys.path.insert(0, str(path))
 
     setup_korean_font()
 
@@ -120,7 +122,7 @@ def load_scenario_mapping(repo: Path):
     from nuplan.planning.scenario_builder.nuplan_db.nuplan_scenario_utils import ScenarioMapping
 
     yaml_path = (
-        repo / "nuplan/planning/script/config/common/scenario_builder"
+        repo / "src/lib/nuplan/planning/script/config/common/scenario_builder"
         "/scenario_mapping/nuplan_scenario_mapping.yaml"
     )
     cfg = OmegaConf.load(yaml_path)
@@ -561,7 +563,7 @@ OPEN_METRICS = [
 ]
 
 
-#: Open-loop 점수의 임계값 — nuplan/.../simulation_metric/high_level/*.yaml 그대로.
+#: Open-loop 점수의 임계값 — src/lib/nuplan/.../simulation_metric/high_level/*.yaml 그대로.
 OPEN_LOOP_THRESHOLDS = {
     "ADE": (8.0, "m"), "FDE": (8.0, "m"),
     "AHE": (0.8, "rad"), "FHE": (0.8, "rad"),

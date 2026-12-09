@@ -1,7 +1,7 @@
 import json
 import torch
 
-from diffusion_planner.utils.normalizer import StateNormalizer, ObservationNormalizer
+from src.models.diffusion_planner.normalizer import StateNormalizer, ObservationNormalizer
 
 
 class Config:

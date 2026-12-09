@@ -55,12 +55,15 @@ def bootstrap(verbose: bool = True) -> Path:
     os.environ["PRACTICE_MODEL_ROOT"] = str(repo / "data/model")
     os.environ["HYDRA_FULL_ERROR"] = "1"
 
-    if str(repo) in sys.path:
-        sys.path.remove(str(repo))
-    sys.path.insert(0, str(repo))
+    # src/lib 의 nuplan, Trajectory_refinement 는 최상위 패키지로 import 한다.
+    # nuplan_env.sh 와 같은 순서: src/lib, 저장소 루트.
+    for path in (repo, repo / "src/lib"):
+        if str(path) in sys.path:
+            sys.path.remove(str(path))
+        sys.path.insert(0, str(path))
 
     # §0에서 설치한 acados를 커널 재시작 뒤 바로 찾게 한다.
-    acados = repo / "Trajectory_refinement/acados"
+    acados = repo / "src/lib/Trajectory_refinement/acados"
     if (acados / "lib/libacados.so").exists():
         os.environ["ACADOS_ROOT"] = str(acados)
         os.environ["ACADOS_SOURCE_DIR"] = str(acados)
@@ -165,7 +168,7 @@ def setup_korean_font(verbose: bool = True) -> Optional[str]:
 
 #: build_mpc.sh 가 만드는 공유 라이브러리. 이것이 없으면 MPC 절을 돌릴 수 없다.
 MPC_SO_REL = (
-    "Trajectory_refinement/refinementMPC/c_generated_code"
+    "src/lib/Trajectory_refinement/refinementMPC/c_generated_code"
     "/libacados_ocp_solver_kinematic_model.so"
 )
 
@@ -217,7 +220,7 @@ def load_scenario_mapping(repo: Path):
     from nuplan.planning.scenario_builder.nuplan_db.nuplan_scenario_utils import ScenarioMapping
 
     cfg = OmegaConf.load(
-        repo / "nuplan/planning/script/config/common/scenario_builder"
+        repo / "src/lib/nuplan/planning/script/config/common/scenario_builder"
         "/scenario_mapping/nuplan_scenario_mapping.yaml"
     )
     return ScenarioMapping(

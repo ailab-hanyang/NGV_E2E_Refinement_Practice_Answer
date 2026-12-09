@@ -25,7 +25,7 @@ get_traffic_light_encoding,
 get_map_object_polygons
 )
 
-from diffusion_planner.data_process.utils import vector_set_coordinates_to_local_frame
+from src.feature_builders.diffusion_planner.utils import vector_set_coordinates_to_local_frame
 
 
 # =====================

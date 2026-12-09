@@ -2,8 +2,8 @@
 import torch
 import torch.nn as nn
 
-from diffusion_planner.model.module.encoder import Encoder
-from diffusion_planner.model.module.decoder import Decoder
+from src.models.diffusion_planner.modules.encoder import Encoder
+from src.models.diffusion_planner.modules.decoder import Decoder
 
 
 class Diffusion_Planner(nn.Module):
