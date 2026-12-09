@@ -53,7 +53,7 @@ from .utils import (
 logger = logging.getLogger(__name__)
 
 
-# --- 공식 집계 파라미터 (nuplan/planning/script/config/simulation/metric_aggregator/
+# --- 공식 집계 파라미터 (src/lib/nuplan/planning/script/config/simulation/metric_aggregator/
 #     closed_loop_nonreactive_agents_weighted_average.yaml) ---
 OFFICIAL_METRIC_WEIGHTS: Dict[str, float] = {
     "ego_progress_along_expert_route": 5.0,

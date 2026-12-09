@@ -2,7 +2,7 @@
 # acados 설치 (실습 3 의 MPC 전용). 없으면 planner 가 ML-only 로 강등되므로
 # 실습 0·1·2 와 실습 3 의 §4 까지(저역통과 필터)는 그대로 진행된다.
 #
-#   bash script/install_acados.sh                          # <repo>/Trajectory_refinement/acados
+#   bash script/install_acados.sh                          # <repo>/src/lib/Trajectory_refinement/acados
 #   ACADOS_ROOT=$HOME/acados bash script/install_acados.sh  # 다른 위치
 #
 # 설치 후: source script/nuplan_env.sh && bash script/build_mpc.sh
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ACADOS_ROOT="${ACADOS_ROOT:-${REPO_ROOT}/Trajectory_refinement/acados}"
+ACADOS_ROOT="${ACADOS_ROOT:-${REPO_ROOT}/src/lib/Trajectory_refinement/acados}"
 ACADOS_VERSION="${ACADOS_VERSION:-v0.5.4}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 
@@ -102,7 +102,7 @@ PY
 
 echo ""
 echo "✅ acados 설치 완료: ${ACADOS_ROOT}"
-if [ "${ACADOS_ROOT}" != "${REPO_ROOT}/Trajectory_refinement/acados" ]; then
+if [ "${ACADOS_ROOT}" != "${REPO_ROOT}/src/lib/Trajectory_refinement/acados" ]; then
     echo "    export ACADOS_ROOT=${ACADOS_ROOT}   # 기본 경로가 아니므로 필요"
 fi
 echo "    source script/nuplan_env.sh && bash script/build_mpc.sh"

@@ -88,9 +88,12 @@ def bootstrap(verbose: bool = True) -> Path:
     os.environ["PRACTICE_MODEL_ROOT"] = str(repo / "data/model")
     os.environ["HYDRA_FULL_ERROR"] = "1"
 
-    if str(repo) in sys.path:
-        sys.path.remove(str(repo))
-    sys.path.insert(0, str(repo))
+    # src/lib 의 nuplan, Trajectory_refinement 는 최상위 패키지로 import 한다.
+    # nuplan_env.sh 와 같은 순서: src/lib, 저장소 루트.
+    for path in (repo, repo / "src/lib"):
+        if str(path) in sys.path:
+            sys.path.remove(str(path))
+        sys.path.insert(0, str(path))
 
     setup_korean_font()
 
@@ -131,7 +134,7 @@ def load_scenario_mapping(repo: Path):
     from nuplan.planning.scenario_builder.nuplan_db.nuplan_scenario_utils import ScenarioMapping
 
     cfg = OmegaConf.load(
-        repo / "nuplan/planning/script/config/common/scenario_builder"
+        repo / "src/lib/nuplan/planning/script/config/common/scenario_builder"
         "/scenario_mapping/nuplan_scenario_mapping.yaml"
     )
     return ScenarioMapping(

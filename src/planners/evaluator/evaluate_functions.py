@@ -771,7 +771,7 @@ def score_speed_limit_compliance(
 
 
 # --- comfort bound (nuPlan statistics yaml 기본값) ---------------------------
-# nuplan/planning/script/config/common/simulation_metric/low_level/*.yaml
+# src/lib/nuplan/planning/script/config/common/simulation_metric/low_level/*.yaml
 COMFORT_MIN_LON_ACCEL = -4.05    # ego_lon_acceleration (비대칭!)
 COMFORT_MAX_LON_ACCEL = 2.40
 COMFORT_MAX_ABS_LAT_ACCEL = 4.89

@@ -14,7 +14,7 @@ if [ -z "${ACADOS_SOURCE_DIR:-}" ]; then
     exit 1
 fi
 
-MPC_DIR="${PWD}/Trajectory_refinement/refinementMPC"
+MPC_DIR="${PWD}/src/lib/Trajectory_refinement/refinementMPC"
 SO="${MPC_DIR}/c_generated_code/libacados_ocp_solver_kinematic_model.so"
 
 echo "=================================================="
