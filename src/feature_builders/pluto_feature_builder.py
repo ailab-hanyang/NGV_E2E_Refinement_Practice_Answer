@@ -64,6 +64,9 @@ class PlutoFeatureBuilder(AbstractFeatureBuilder):
         self.disable_agent = disable_agent
         self.inference = None
         self.simulation = False
+        # 4일차 데이터 클리닝: (scenario, ego_cur_state, ego 미래 목록) -> 바꾼 ego 미래 목록.
+        # None 이면 로그 라벨을 그대로 쓴다(실습 2·3 은 이 상태로 쓴다).
+        self.label_cleaner = None
 
         self.interested_objects_types = [
             TrackedObjectType.EGO,
@@ -113,6 +116,10 @@ class PlutoFeatureBuilder(AbstractFeatureBuilder):
             time_horizon=self.future_horizon,
             num_samples=self.future_samples,
         )
+        if self.label_cleaner is not None:
+            future_ego_trajectory = self.label_cleaner(
+                scenario, ego_cur_state, list(future_ego_trajectory)
+            )
         ego_state_list = (
             list(past_ego_trajectory) + [ego_cur_state] + list(future_ego_trajectory)
         )

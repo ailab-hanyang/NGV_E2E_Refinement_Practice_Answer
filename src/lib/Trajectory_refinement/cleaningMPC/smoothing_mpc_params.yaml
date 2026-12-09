@@ -1,0 +1,55 @@
+# ============== Acados Options ============== #
+b_acados_generation: false # true: generate acados json and c code (script/build_cleaning_mpc.sh 가 잠시 true 로 바꿔 빌드한다)
+                           # false: load from existing json
+
+# ============== Time Horizon ============== #
+T: 80       # Time horizon steps
+dt: 0.1     # Time step duration [s]
+
+# ============== Vehicle Parameters ============== #
+wheel_base: 3.089      # [m] Vehicle wheelbase
+max_delta:  60.0       # [deg] Max steering angle
+max_ddelta: 28.647     # [deg/s] Max steering rate
+
+# ============== Comfort Constraints ============== #
+# 논문 Table 2 Stage 2 soft bound. 종가속·종저크·횡가속은 운전자 보조 표준 값(Stage 1 과 같음),
+# 나머지 셋은 nuPlan comfort metric 값이다.
+max_abs_mag_jerk:   8.37    # [m/s^3] Total jerk constraint
+max_abs_lat_accel:  2.85    # [m/s^2] Lateral acceleration
+max_lon_accel:      1.8     # [m/s^2] Max longitudinal acceleration
+min_lon_accel:      -3.2    # [m/s^2] Min longitudinal acceleration
+max_abs_yaw_accel:  1.93    # [rad/s^2] Max yaw acceleration
+max_abs_lon_jerk:   2.0     # [m/s^3] Max longitudinal jerk
+max_abs_yaw_rate:   0.95    # [rad/s] Max yaw rate
+
+# ============== Tracking Cost Weights ============== #
+# State tracking costs (stage cost)
+Q_x: 5.0     # X position tracking weight (path smoothing)
+Q_y: 5.0     # Y position tracking weight (path smoothing)
+Q_yaw: 1.0   # Heading tracking weight
+Q_vel: 10.0  # Velocity tracking (tight band constraint ±0.05 m/s)
+
+# Terminal tracking costs
+Qe_x: 5.0   # Terminal X position weight
+Qe_y: 5.0   # Terminal Y position weight
+Qe_yaw: 1.0  # Terminal heading weight
+Qe_vel: 10.0 # Terminal velocity tracking
+
+# Input costs
+R_jerk: 2.0     # Jerk cost
+R_ddelta: 100.0   # Steering rate cost
+
+# ============== Normalization Terms ============== #
+# Max error criteria for cost normalization
+N_x: 1.0        # [m] Position error normalization
+N_y: 1.0        # [m] Lateral error normalization
+N_yaw: 0.1745   # [rad] Heading error normalization (10 deg)
+N_vel: 0.5      # [m/s] Velocity error normalization
+
+N_jerk: 8.37    # [m/s^3] Jerk normalization
+N_ddelta: 0.5   # [rad/s] Steering rate normalization
+
+# ============== Soft Constraint Weights ============== #
+s_lon_jerk: 2.0      # Longitudinal jerk soft weight
+s_lon_accel: 1.0     # Longitudinal acceleration soft weight
+s_comfort: 10.0      # Comfort constraint soft weight (increased to enforce comfort limits)
