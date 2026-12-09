@@ -27,7 +27,7 @@
 | `practice1` | 23 | 빈칸 ① — 추종 오차의 분해 | `decompose_error` | 2 | 2 | `check_decompose_error` | 오차를 진행 방향 기준 종·횡으로 회전 분해 |
 | `practice1` | 54 | 빈칸 ② — Open-loop 최종 점수 | `open_loop_score` | 6 | 10 | `check_open_loop_score` | 임계 정규화 · 가중평균 · miss_rate 게이트 곱 |
 | `practice2` | 15 | 3.5 [빈칸] 모델 출력을 전역 좌표로 변환 | `local_to_global` | 2 | 2 | `check_local_to_global` | ego-local → global 회전·평행이동, heading 되감기 |
-| `practice2` | 68 | 7.1 [빈칸] 진행률 | `progress_score` | 2 | 3 | `check_progress_score` | 하한 τ 로 0 나눗셈 방지, 1 에서 자르기, 역주행 0 점 |
+| `practice2` | 68 | 7.1 [빈칸] 진행률 | `progress_score` | 2 | 3 | `check_progress_score` | 하한 τ 로 0 나눗셈 방지, 1 에서 자르기, 경로 반대 방향으로 τ 넘게 이동하면 0 점 |
 | `practice2` | 70 | 7.2 [빈칸] 제한속도 준수 | `speed_limit_score` | 2 | 2 | `check_speed_limit_score` | 초과 속도의 크기 × 시간으로 감점 |
 | `practice2` | 76 | 8.2 [빈칸] 주행 가능 영역 판정 | `drivable_area_logic` | 3 | 3 | 셀 끝 검증 | 모서리 판정과 한 번 위반하면 끝까지 0 인 누적 판정 |
 | `practice2` | 80 | 8.3 [빈칸] TTC 기본 공식 | `ttc_1d`, `ttc_gate` | 3 | 4 | 셀 끝 검증 | 고전 TTC 와 0.95 s 엄격 부등호 판정 |
