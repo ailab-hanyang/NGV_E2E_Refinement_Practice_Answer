@@ -1,7 +1,13 @@
 from copy import copy, deepcopy
 import torch
 
-from diffusion_planner.utils.train_utils import openjson
+import json
+
+
+def openjson(path):
+    # 학습 코드(utils/train_utils.py)를 지우면서 normalizer 가 쓰던 이 함수만 옮겨 왔다.
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 class StateNormalizer:
     def __init__(self, mean, std):
