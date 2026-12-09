@@ -1,7 +1,7 @@
 <table>
   <tr>
     <td align="center" width="50%"><img src="practice/assets/ailab_logo.png" alt="AI:LAB Automotive Intelligence" height="90"></td>
-    <td align="center" width="50%"><img src="practice/assets/ngv_logo.jpg" alt="Hyundai NGV" height="90"></td>
+    <td align="center" width="50%"><img src="practice/assets/ngv_logo.png" alt="Hyundai NGV" height="140"></td>
   </tr>
 </table>
 
