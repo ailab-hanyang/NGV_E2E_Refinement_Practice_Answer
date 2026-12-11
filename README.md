@@ -40,7 +40,7 @@ ML planner 는 사람이 운전한 주행 로그를 흉내 내도록 학습됩�
 | 1 | [nuPlan 프레임워크](practice/practice1_nuplan_framework.ipynb) | 시나리오가 어디서 오고, 자차가 어떻게 움직이며, 무엇을 바꿔 끼울 수 있는지 살펴봅니다 |
 | 2 | [ML planner 평가](practice/practice2_ml_planner_evaluation.ipynb) | PLUTO 와 Diffusion Planner 를 붙여 Open-loop · Closed-loop 로 평가하고, 영상과 지표로 결과를 읽습니다 |
 | 3 | [ML 궤적 후처리](practice/practice3_ml_planner_refinement.ipynb) | 평활화 필터와 MPC 로 ML 궤적을 다듬습니다. MPC 코드는 빈칸을 직접 채워 완성하고, 후처리 전후를 비교합니다 |
-| 4 | [데이터 클리닝](practice/practice4_data_cleaning.ipynb) | 로그 기반 자율주행 데이터의 라벨에 숨은 문제(과속 · 승차감 · 신호 인과성)를 찾고, Speed MPC 와 Path MPC 의 전처리 · 최적화 · 후처리를 코드로 따라가며 고친 뒤 원본과 분포를 비교합니다 |
+| 4 | [데이터 클리닝](practice/practice4_data_cleaning.ipynb) | 로그 기반 자율주행 데이터의 라벨에 숨은 문제(과속 · 승차감 · 신호 인과성)를 찾고, SpeedMPC 와 SmoothingMPC 의 전처리 · 최적화 · 후처리를 코드로 따라가며 고친 뒤 원본과 분포를 비교합니다 |
 
 실습마다 필요한 환경이 조금씩 다릅니다. 실습 1 은 규칙 기반 planner 만 쓰므로 GPU 와 acados
 없이도 돌아갑니다. 실습 2 부터는 모델 추론에 GPU 를 쓰고, acados 는 MPC 가 처음 등장하는 실습 3
@@ -220,7 +220,7 @@ src/                    실습용 planner · 모델 · 평가 코드
   lib/trajectory_refinement/        실습 3 의 refinement MPC 솔버와 그 정답 파일 (acados 도 실습 0 에서 이 아래에 설치됩니다)
   lib/trajectory_cleaning/          실습 4 의 데이터 cleaning — 학습 데이터 라벨을 고친다 (acados 는 위의 것을 함께 씁니다)
     label_cleaning.py               라벨 검사 · 신호 인과성 · cleaning MPC 연결
-    cleaningMPC/                    cleaning MPC (Speed MPC · Path MPC)
+    cleaningMPC/                    cleaning MPC (SpeedMPC · SmoothingMPC)
   lib/nuplan/                       nuPlan devkit (저장소에 함께 들어 있습니다)
 script/                 환경 구성 · 빌드 · 실행 스크립트
 data/                   주행 로그 · 지도 · 모델 · 실행 결과 (Google Drive 에서 받습니다)
