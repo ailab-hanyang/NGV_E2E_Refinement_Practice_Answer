@@ -1,0 +1,197 @@
+# 실습 4 — 문제가 있는 라벨만 모은 시나리오. script/make_practice4_problem_filter.py 가 만든다.
+# practice4_random_scenarios 와 같은 간격으로 훑은 샘플 677 개 중 171 개.
+# 문제: speed = 과속 | lon_accel · lon_jerk · lat_accel · jerk · yaw_rate · yaw_accel = 승차감 | red_light(회전 방향) = 신호 인과성
+_target_: nuplan.planning.scenario_builder.scenario_filter.ScenarioFilter
+_convert_: 'all'
+
+scenario_types: null
+scenario_tokens:
+  - "40831dbb292a560b"   # red_light(right) | traversing_traffic_light_intersection
+  - "492f125ba0d15293"   # speed | waiting_for_pedestrian_to_cross
+  - "133f99dcd56652e9"   # speed | traversing_traffic_light_intersection
+  - "a5d7c7f416ac54b8"   # speed | traversing_pickup_dropoff
+  - "c24b6ae9543b5d20"   # speed | traversing_pickup_dropoff
+  - "e5bcbf183a2b53fa"   # speed | traversing_pickup_dropoff
+  - "e03146ca5a815507"   # speed | traversing_pickup_dropoff
+  - "6250ed1849b75c4c"   # speed | traversing_pickup_dropoff
+  - "4a62f65ba3e65b97"   # speed | traversing_pickup_dropoff
+  - "90957c4b8ab85881"   # speed | traversing_pickup_dropoff
+  - "d7ad87716970513b"   # speed | traversing_pickup_dropoff
+  - "5e1d85d642b45dca"   # speed | traversing_pickup_dropoff
+  - "1c562ecf117f514b"   # speed | traversing_pickup_dropoff
+  - "23f8595ebdc45989"   # speed | traversing_pickup_dropoff
+  - "c1dbbfc3a76755e7"   # speed | traversing_pickup_dropoff
+  - "6c5994e61d4f5ee3"   # speed | traversing_pickup_dropoff
+  - "49fdb3afb76755f6"   # speed | on_pickup_dropoff
+  - "d900d7afa9325e21"   # speed | traversing_pickup_dropoff
+  - "ea850bc8f158553c"   # speed | traversing_pickup_dropoff
+  - "06517af8598959a4"   # speed | traversing_pickup_dropoff
+  - "f7a6464efec55282"   # speed | traversing_pickup_dropoff
+  - "56033735f8325f32"   # speed | traversing_pickup_dropoff
+  - "98d7a23332685f07"   # speed | traversing_pickup_dropoff
+  - "89d6ace4ac4d5a7c"   # speed | traversing_pickup_dropoff
+  - "2ef94c72704156cb"   # speed | traversing_pickup_dropoff
+  - "b2c3044d3b375f3b"   # speed | traversing_traffic_light_intersection
+  - "60c9b3d44d365348"   # speed | traversing_traffic_light_intersection
+  - "13ca78b30cdb5a8c"   # red_light(straight) | stationary_in_traffic
+  - "abcaab20623c54f6"   # lon_jerk | traversing_traffic_light_intersection
+  - "5cfb9c365ef352e6"   # speed | medium_magnitude_speed
+  - "d45414a2217c5856"   # speed | medium_magnitude_speed
+  - "8e521c10969c5773"   # speed | medium_magnitude_speed
+  - "b1dcf27558b65bd6"   # speed | medium_magnitude_speed
+  - "4a66304d144d5aab"   # speed | traversing_pickup_dropoff
+  - "c71d14cb05445ea3"   # speed | traversing_pickup_dropoff
+  - "b04aba7e6eb25348"   # speed | traversing_pickup_dropoff
+  - "fa8b12c9033d5810"   # speed | traversing_pickup_dropoff
+  - "ea7da9a54258594e"   # speed | traversing_pickup_dropoff
+  - "6a274c3d4f645a13"   # speed | traversing_pickup_dropoff
+  - "3a8e7903294159c2"   # speed | traversing_pickup_dropoff
+  - "35087ee22b065a18"   # speed | traversing_pickup_dropoff
+  - "b3e3aab5e7e65f2f"   # speed | on_pickup_dropoff
+  - "e712167f4282590d"   # speed | on_pickup_dropoff
+  - "21e96d6812b85bad"   # speed | traversing_pickup_dropoff
+  - "1b2f41e0caeb53d5"   # speed | traversing_pickup_dropoff
+  - "737359a81af4546f"   # speed | traversing_pickup_dropoff
+  - "f004cdcf6f785669"   # speed | traversing_pickup_dropoff
+  - "35bce4a69a4a5ffe"   # speed | traversing_pickup_dropoff
+  - "4109bdbb34f15a34"   # speed | traversing_pickup_dropoff
+  - "fc2b8da39c7251cf"   # speed | traversing_pickup_dropoff
+  - "0681d76c1c685661"   # speed | traversing_pickup_dropoff
+  - "457c3752410a5004"   # speed | traversing_pickup_dropoff
+  - "658b9225e6ce565c"   # speed | traversing_pickup_dropoff
+  - "e5d5b5515efd5451"   # speed | traversing_pickup_dropoff
+  - "1b6f0d0b1c4a5093"   # speed | traversing_pickup_dropoff
+  - "e5a8f0729b725f47"   # speed | traversing_pickup_dropoff
+  - "427c498d281f5107"   # speed | traversing_pickup_dropoff
+  - "f376f4b159715dc5"   # speed | traversing_pickup_dropoff
+  - "c11e98eb246a52f7"   # speed | traversing_pickup_dropoff
+  - "e7e58d0f165e5a17"   # speed | traversing_pickup_dropoff
+  - "579b5a16181c54c6"   # speed | traversing_pickup_dropoff
+  - "be986d5c8c875e26"   # speed | traversing_pickup_dropoff
+  - "a6ebe19d29a75a8b"   # speed | medium_magnitude_speed
+  - "8d83f07bed9d5f6a"   # lon_accel | unknown
+  - "86bcc081b8c352b5"   # speed | high_magnitude_speed
+  - "8e69d54204fa5f66"   # speed, lon_jerk | unknown
+  - "7cd1ce83a6b25372"   # speed | unknown
+  - "4239dab9855a591c"   # speed | high_magnitude_speed
+  - "4467bbd8f0555148"   # speed | unknown
+  - "9a97e964949457ef"   # red_light(straight) | stationary_in_traffic
+  - "fcb0eeebfad159ad"   # red_light(straight) | traversing_traffic_light_intersection
+  - "5e7769b56889577d"   # red_light(straight) | traversing_traffic_light_intersection
+  - "454ae36b8fc75b49"   # speed | unknown
+  - "25ca2df9334e542c"   # speed | high_magnitude_speed
+  - "961b2e029d63534f"   # speed | unknown
+  - "8ebbab8e107c5dbb"   # speed | traversing_intersection
+  - "21fa9b9593115d96"   # speed | traversing_intersection
+  - "09770b4953d6580c"   # speed | high_magnitude_speed
+  - "c71825f535ba532c"   # speed | high_magnitude_speed
+  - "f01a8848fe62563c"   # speed | unknown
+  - "e17ea77da91e5dbd"   # speed, red_light(right) | unknown
+  - "5ae3532ab9e358e6"   # speed | traversing_traffic_light_intersection
+  - "297853f1e09e5bd9"   # speed | traversing_pickup_dropoff
+  - "f0e9d183766a51ea"   # speed | traversing_pickup_dropoff
+  - "65ee9c23d0775483"   # speed | traversing_pickup_dropoff
+  - "d07865af088f50f3"   # speed | traversing_pickup_dropoff
+  - "911881db74bd5834"   # speed | on_pickup_dropoff
+  - "651e17f46ae6507d"   # speed | stationary
+  - "d7449f7103ac5598"   # speed | traversing_pickup_dropoff
+  - "b7d74579a1c25f4f"   # speed | traversing_pickup_dropoff
+  - "207c2a24d7f15bb0"   # speed | traversing_pickup_dropoff
+  - "1cf93603abec5376"   # speed | traversing_pickup_dropoff
+  - "cef02ad87db85a6e"   # speed | traversing_pickup_dropoff
+  - "3c92973b37f35881"   # speed | traversing_pickup_dropoff
+  - "a1469687bb0d594f"   # speed | traversing_pickup_dropoff
+  - "d341a284e54d568d"   # speed | traversing_pickup_dropoff
+  - "70b8de2554965bef"   # speed | traversing_pickup_dropoff
+  - "463ec0b8ecce5e96"   # red_light(left) | on_pickup_dropoff
+  - "1f5bc558ffce5bc7"   # red_light(left) | traversing_traffic_light_intersection
+  - "58ef76ccfc8158c0"   # lon_jerk | unknown
+  - "eb6e4c38c4325ade"   # speed, lon_jerk | traversing_pickup_dropoff
+  - "6919bd0a78a35329"   # speed | traversing_pickup_dropoff
+  - "d8d4c07c0f40513e"   # speed | traversing_pickup_dropoff
+  - "78de889563de575b"   # speed | on_intersection
+  - "0d585512d69a5584"   # speed | traversing_intersection
+  - "9fabd5e06c9b5639"   # speed | medium_magnitude_speed
+  - "a46e62d4ec385bc2"   # speed | unknown
+  - "0a8fbccd4c1b5223"   # speed | unknown
+  - "1ac7904e5bba5be3"   # speed | unknown
+  - "4a1487ed7e165aef"   # speed | unknown
+  - "7d60fdde840f5760"   # speed | unknown
+  - "a45c1310e4cd5876"   # speed | unknown
+  - "ecbdc2af42385de8"   # speed, lon_accel, lon_jerk | unknown
+  - "62d76c70592b519e"   # speed, lon_accel, lon_jerk | unknown
+  - "b35a3ebb95535405"   # speed, lon_accel, lon_jerk | unknown
+  - "ce76880b429054ea"   # speed, lon_accel, lon_jerk | unknown
+  - "4ce47f912c5b5234"   # speed, lon_accel, lon_jerk | unknown
+  - "33aca62f8436502d"   # speed, lon_accel | unknown
+  - "055d60d8f0e653d8"   # speed, lon_accel | unknown
+  - "13c433f0a08d5630"   # speed | unknown
+  - "ee4bcae808745a8f"   # speed | unknown
+  - "fd7be2e9900256f8"   # speed | unknown
+  - "ce89adddb0205a0d"   # lon_accel, red_light(left) | stationary_at_traffic_light_without_lead
+  - "be6eb95948bb555d"   # lon_accel, red_light(left) | stationary_at_traffic_light_without_lead
+  - "8e3986dd3fa75bfb"   # lon_accel, red_light(left) | traversing_traffic_light_intersection
+  - "f404fb8830be5edf"   # lon_accel, lat_accel | traversing_traffic_light_intersection
+  - "cbe881141f085165"   # lat_accel | traversing_traffic_light_intersection
+  - "18a4ff4e38f85677"   # lat_accel | traversing_traffic_light_intersection
+  - "82b2469afaa95004"   # lon_jerk | stationary
+  - "2866c581c07d5bf5"   # lon_accel | stationary_in_traffic
+  - "09cf0e7c4f475a9c"   # lon_accel | near_long_vehicle
+  - "8df8783924145c8a"   # speed, lon_accel | traversing_traffic_light_intersection
+  - "8f88a09de8fb5a97"   # speed | high_magnitude_speed
+  - "139ac0094cfe5262"   # speed | high_magnitude_speed
+  - "a9cf23d067a556ad"   # speed | unknown
+  - "cb9283a468885989"   # speed | unknown
+  - "dbe8c96a50065f85"   # speed | unknown
+  - "7636198819075a29"   # speed | traversing_intersection
+  - "984c836bc5bf5daf"   # speed | unknown
+  - "7264e73972eb592a"   # speed | unknown
+  - "a31948288d8c5b73"   # speed | unknown
+  - "1d4d52b0d243545b"   # speed | near_high_speed_vehicle
+  - "33050e136c5b59b5"   # speed | traversing_traffic_light_intersection
+  - "d34454991bf25fb0"   # speed | traversing_intersection
+  - "3e0de2aa14015316"   # speed | unknown
+  - "0413d08acaac596e"   # lon_jerk | unknown
+  - "db7032f98bb255de"   # lon_jerk | traversing_traffic_light_intersection
+  - "86d60311029f5f4f"   # speed | unknown
+  - "814e593f500b5fa4"   # speed | traversing_traffic_light_intersection
+  - "1b18f89bfa5053f7"   # speed | traversing_pickup_dropoff
+  - "84359c9af0f753cf"   # speed | traversing_pickup_dropoff
+  - "47a81e7e61c55b1b"   # speed | traversing_pickup_dropoff
+  - "f640ace352a858ec"   # speed | traversing_pickup_dropoff
+  - "23fb961f3d335464"   # speed | traversing_pickup_dropoff
+  - "c0d0bda26aaa5323"   # speed | traversing_pickup_dropoff
+  - "2f0115ab993b51a0"   # speed | traversing_pickup_dropoff
+  - "da22d089123a5d44"   # speed | traversing_pickup_dropoff
+  - "c3e4d79a06565dbf"   # speed | traversing_pickup_dropoff
+  - "2a37659f24cd5e57"   # speed | traversing_pickup_dropoff
+  - "b65259f57f015e55"   # speed | traversing_pickup_dropoff
+  - "5e084ab69b945c93"   # speed | traversing_pickup_dropoff
+  - "14bda662f82a5964"   # speed | traversing_pickup_dropoff
+  - "5bb0e249d6f05a36"   # speed | traversing_pickup_dropoff
+  - "b1f92b5b8cc8546d"   # speed | traversing_pickup_dropoff
+  - "81d8402852365fff"   # speed | traversing_pickup_dropoff
+  - "20704960fe7d5644"   # speed | traversing_pickup_dropoff
+  - "bea9c370640d5f4d"   # speed | traversing_pickup_dropoff
+  - "eddede1a41f059e0"   # speed | traversing_pickup_dropoff
+  - "3ba096f909195b7d"   # speed | traversing_pickup_dropoff
+  - "76014ba241165cf1"   # speed | traversing_pickup_dropoff
+  - "2ca1215f515850e5"   # speed | traversing_pickup_dropoff
+log_names:
+  - 2021.05.25.12.40.06_veh-47_05213_05515
+  - 2021.05.25.14.16.10_veh-35_01100_01664
+  - 2021.05.25.17.38.43_veh-27_00048_00406
+  - 2021.06.28.22.48.36_veh-14_00005_00762
+map_names: null
+
+num_scenarios_per_type: null
+limit_total_scenarios: null
+timestamp_threshold_s: null   # 토큰을 이미 골랐으므로 다시 솎지 않는다
+ego_displacement_minimum_m: null
+ego_start_speed_threshold: null
+ego_stop_speed_threshold: null
+speed_noise_tolerance: null
+
+expand_scenarios: false
+remove_invalid_goals: true
+shuffle: false
