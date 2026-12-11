@@ -5,7 +5,7 @@
   // 실행하지 않고 정적으로만 분석하므로 그 경로를 알 수 없다. 같은 위치를 알려 주면
   // `from _practice1_helper import *` 가 해석되어 정의로 이동과 호버가 동작한다.
   //
-  // 저장소 루트(".")는 `import src...` 를, src/lib 는 `import nuplan` · `import Trajectory_refinement` 를
+  // 저장소 루트(".")는 `import src...` 를, src/lib 는 `import nuplan` · `import trajectory_refinement` · `import trajectory_cleaning` 을
   // 해석하는 데 쓰인다.
   //
   // ⚠ 저장소 루트에 pyrightconfig.json 이 있으면 Pylance 가 그 파일을 우선하여
@@ -26,7 +26,7 @@
   // import 해석에는 계속 쓰이므로 정의로 이동은 그대로 동작한다.
   "python.analysis.exclude": [
     "data/**",
-    "src/lib/Trajectory_refinement/acados/**",
+    "src/lib/trajectory_refinement/acados/**",
     "**/c_generated_code/**",
     "**/__pycache__/**",
     "**/.ipynb_checkpoints/**"

@@ -1,7 +1,7 @@
 """practice4 노트북용 헬퍼 — 데이터 클리닝.
 
-반복적인 것만 모아 둔다. 라벨을 검사하고 고치는 코드는 src/data_cleaning/label_cleaning.py,
-cleaning MPC 는 src/lib/Trajectory_refinement/cleaningMPC/ 에 있고, 노트북이 그것을 직접 부른다.
+반복적인 것만 모아 둔다. 라벨을 검사하고 고치는 코드는 src/lib/trajectory_cleaning/label_cleaning.py,
+cleaning MPC 는 src/lib/trajectory_cleaning/cleaningMPC/ 에 있고, 노트북이 그것을 직접 부른다.
 
 ⚠ 파일 이름은 저장소 안에서 유일해야 한다. 노트북이
   `REPO_ROOT.glob("practice/**/_practice4_helper.py")` 로 찾기 때문이다.
@@ -44,7 +44,7 @@ def bootstrap(verbose: bool = True) -> Path:
     os.environ["PRACTICE_MODEL_ROOT"] = str(repo / "data/model")
     os.environ["HYDRA_FULL_ERROR"] = "1"
 
-    # src/lib 의 nuplan, Trajectory_refinement 는 최상위 패키지로 import 한다.
+    # src/lib 의 nuplan, trajectory_refinement 는 최상위 패키지로 import 한다.
     # nuplan_env.sh 와 같은 순서: src/lib, 저장소 루트.
     for path in (repo, repo / "src/lib"):
         if str(path) in sys.path:
@@ -52,7 +52,7 @@ def bootstrap(verbose: bool = True) -> Path:
         sys.path.insert(0, str(path))
 
     # §0에서 설치한 acados를 커널 재시작 뒤 바로 찾게 한다.
-    acados = repo / "src/lib/Trajectory_refinement/acados"
+    acados = repo / "src/lib/trajectory_refinement/acados"
     if (acados / "lib/libacados.so").exists():
         os.environ["ACADOS_ROOT"] = str(acados)
         os.environ["ACADOS_SOURCE_DIR"] = str(acados)
@@ -246,7 +246,7 @@ def plot_map_background(ax, map_api, center, radius: float = 80.0) -> None:
 
 #: build_cleaning_mpc.sh 가 만드는 공유 라이브러리. 둘 다 있어야 §4 이후를 돌릴 수 있다.
 CLEANING_SO_REL = tuple(
-    f"src/lib/Trajectory_refinement/cleaningMPC/c_generated_code/libacados_ocp_solver_{name}.so"
+    f"src/lib/trajectory_cleaning/cleaningMPC/c_generated_code/libacados_ocp_solver_{name}.so"
     for name in ("cleaning_speed", "cleaning_smoothing")
 )
 
@@ -277,9 +277,9 @@ def smoke_test() -> bool:
     """cleaning MPC 를 합성 라벨 두 개로 돌려 본다. 항목마다 PASS/FAIL 한 줄을 찍는다."""
     import numpy as np
 
-    from Trajectory_refinement.cleaningMPC.mpc_utils import run_mpc_cleaning_pipeline
-    from Trajectory_refinement.cleaningMPC.smoothing_mpc import SmoothingMPC
-    from Trajectory_refinement.cleaningMPC.speed_mpc import SpeedMPC
+    from trajectory_cleaning.cleaningMPC.mpc_utils import run_mpc_cleaning_pipeline
+    from trajectory_cleaning.cleaningMPC.smoothing_mpc import SmoothingMPC
+    from trajectory_cleaning.cleaningMPC.speed_mpc import SpeedMPC
 
     speed_mpc, smoothing_mpc = SpeedMPC(), SmoothingMPC()
 
@@ -441,7 +441,7 @@ def plot_comfort(reports: Mapping[str, dict], keys: Sequence[str] = ("lon_accel"
     """승차감 항목 시계열을 항목마다 한 칸씩. 논문 기준을 점선으로 긋는다."""
     import matplotlib.pyplot as plt
 
-    from src.data_cleaning.label_cleaning import SPEC
+    from trajectory_cleaning.label_cleaning import SPEC
 
     fig, axes = plt.subplots(1, len(keys), figsize=(4.2 * len(keys), 3.3))
     colours = [RAW, CLEAN, STAGE]
@@ -514,7 +514,7 @@ def plot_distributions(records: Sequence[dict], title: str = "라벨 분포 — 
     import matplotlib.pyplot as plt
     import numpy as np
 
-    from src.data_cleaning.label_cleaning import SPEC
+    from trajectory_cleaning.label_cleaning import SPEC
 
     def pooled(key, which):
         reps = [(r[which] or r["before"]) for r in records]

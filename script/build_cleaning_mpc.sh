@@ -13,7 +13,7 @@ if [ -z "${ACADOS_SOURCE_DIR:-}" ]; then
     exit 1
 fi
 
-MPC_DIR="${PWD}/src/lib/Trajectory_refinement/cleaningMPC"
+MPC_DIR="${PWD}/src/lib/trajectory_cleaning/cleaningMPC"
 SO_DIR="${MPC_DIR}/c_generated_code"
 
 echo "=================================================="
@@ -40,8 +40,8 @@ echo ""
 echo "--- 코드 생성 + 컴파일 ---"
 python - "$TMP_DIR" <<'PY'
 import sys, time
-from Trajectory_refinement.cleaningMPC.speed_mpc import SpeedMPC
-from Trajectory_refinement.cleaningMPC.smoothing_mpc import SmoothingMPC
+from trajectory_cleaning.cleaningMPC.speed_mpc import SpeedMPC
+from trajectory_cleaning.cleaningMPC.smoothing_mpc import SmoothingMPC
 t0 = time.time()
 SpeedMPC(yaml_path=f"{sys.argv[1]}/longitudinal_mpc_params.yaml")       # __init__ 안에서 codegen + build
 SmoothingMPC(yaml_path=f"{sys.argv[1]}/smoothing_mpc_params.yaml")

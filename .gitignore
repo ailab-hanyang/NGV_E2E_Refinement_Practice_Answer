@@ -82,14 +82,14 @@ data/
 src/planners/incremental_planner.py
 
 # acados 본체(약 400MB)는 추적하지 않는다. `bash script/install_acados.sh` 로 받는다.
-src/lib/Trajectory_refinement/acados/
+src/lib/trajectory_refinement/acados/
 
 # acados 빌드 산출물. 절대경로가 박혀 있어 다른 머신으로 옮기면 안 된다.
 # 새 환경에서는 `bash script/build_mpc.sh` 로 다시 생성한다.
-src/lib/Trajectory_refinement/refinementMPC/c_generated_code/
-src/lib/Trajectory_refinement/refinementMPC/acados_ocp.json
-src/lib/Trajectory_refinement/cleaningMPC/c_generated_code/
-src/lib/Trajectory_refinement/cleaningMPC/*.json
+src/lib/trajectory_refinement/refinementMPC/c_generated_code/
+src/lib/trajectory_refinement/refinementMPC/acados_ocp.json
+src/lib/trajectory_cleaning/cleaningMPC/c_generated_code/
+src/lib/trajectory_cleaning/cleaningMPC/*.json
 
 # 시뮬레이션 산출물
 videos/

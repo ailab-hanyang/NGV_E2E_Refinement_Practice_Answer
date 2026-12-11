@@ -88,7 +88,7 @@ def bootstrap(verbose: bool = True) -> Path:
     os.environ["PRACTICE_MODEL_ROOT"] = str(repo / "data/model")
     os.environ["HYDRA_FULL_ERROR"] = "1"
 
-    # src/lib 의 nuplan, Trajectory_refinement 는 최상위 패키지로 import 한다.
+    # src/lib 의 nuplan, trajectory_refinement 는 최상위 패키지로 import 한다.
     # nuplan_env.sh 와 같은 순서: src/lib, 저장소 루트.
     for path in (repo, repo / "src/lib"):
         if str(path) in sys.path:

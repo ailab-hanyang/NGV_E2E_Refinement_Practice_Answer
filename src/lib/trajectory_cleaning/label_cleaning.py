@@ -27,7 +27,7 @@ HISTORY_S = 1.5
 
 #: 논문 Table 2 의 판정 기준(Bound in ρ). 원본 검출과 cleaning 결과 검사에 똑같이 쓴다.
 #: 경계값에 닿아도 위반이다(엄격 부등호). MPC 안의 기준(Stage 1·2)은 여유를 두고 더 좁다
-#: → src/lib/Trajectory_refinement/cleaningMPC/*.yaml
+#: → src/lib/trajectory_cleaning/cleaningMPC/*.yaml
 SPEC: Dict[str, tuple] = {
     "lon_accel": (-3.5, 2.0),    # [m/s^2] ISO 15622
     "lon_jerk": (-2.5, 2.5),     # [m/s^3] ISO 15622
@@ -89,7 +89,7 @@ def to_ego_states(anchor, future, trajectory: np.ndarray, steering: np.ndarray) 
     """
     from nuplan.common.actor_state.ego_state import EgoState
     from nuplan.common.actor_state.state_representation import StateSE2, StateVector2D
-    from Trajectory_refinement.cleaningMPC.mpc_utils import generate_vx_vy_from_mpc_result
+    from trajectory_cleaning.cleaningMPC.mpc_utils import generate_vx_vy_from_mpc_result
 
     xyhv = np.vstack([[anchor.rear_axle.x, anchor.rear_axle.y, anchor.rear_axle.heading,
                        anchor.dynamic_car_state.speed], trajectory[:, :4]])
@@ -271,10 +271,10 @@ class LabelCleaner:
     def __init__(self, speed_mpc=None, smoothing_mpc=None, traffic_light: bool = True,
                  future_samples: int = 80):
         if speed_mpc is None:
-            from Trajectory_refinement.cleaningMPC.speed_mpc import SpeedMPC
+            from trajectory_cleaning.cleaningMPC.speed_mpc import SpeedMPC
             speed_mpc = SpeedMPC()
         if smoothing_mpc is None:
-            from Trajectory_refinement.cleaningMPC.smoothing_mpc import SmoothingMPC
+            from trajectory_cleaning.cleaningMPC.smoothing_mpc import SmoothingMPC
             smoothing_mpc = SmoothingMPC()
         self.speed_mpc = speed_mpc
         self.smoothing_mpc = smoothing_mpc
@@ -287,7 +287,7 @@ class LabelCleaner:
 
     def clean(self, scenario, anchor, future) -> dict:
         """:return: dict — future(고친 또는 원래 라벨), status, before, after, red, s_stop, result"""
-        from Trajectory_refinement.cleaningMPC.mpc_utils import run_mpc_cleaning_pipeline
+        from trajectory_cleaning.cleaningMPC.mpc_utils import run_mpc_cleaning_pipeline
         from src.planners.evaluator.evaluate_functions import get_speed_limits
 
         history = list(scenario.get_ego_past_trajectory(

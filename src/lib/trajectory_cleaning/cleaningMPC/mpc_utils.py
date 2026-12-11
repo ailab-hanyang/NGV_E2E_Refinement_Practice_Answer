@@ -3,7 +3,7 @@ Cleaning MPC 파이프라인 — Stage 1(SpeedMPC) → 경로 재샘플링 → S
 
 M2M-Data `src/cleaning/mpc/mpc_utils.py` 에서 파이프라인에 필요한 함수만 옮겨 왔다.
 planning-space(npz) 입력·주변 차량 처리 함수는 nuPlan 에서 쓰지 않아 뺐다.
-nuPlan EgoState 와 이 배열 사이의 변환은 src/data_cleaning/label_cleaning.py 가 맡는다.
+nuPlan EgoState 와 이 배열 사이의 변환은 src/lib/trajectory_cleaning/label_cleaning.py 가 맡는다.
 
 바뀐 점은 하나다: run_mpc_cleaning_pipeline(s_stop=...) — 빨간불 정지선까지의 진행 거리를
 받아 (1) 정지선 앞에서 멈추는 속도 기준(stop_line_reference)을 만들고 (2) SpeedMPC 의
