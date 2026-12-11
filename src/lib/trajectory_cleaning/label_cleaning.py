@@ -1,13 +1,14 @@
 """4일차 데이터 클리닝 — nuPlan 시나리오의 ego 라벨을 검사하고 cleaning MPC 로 고친다.
 
-PLUTO 캐싱은 시나리오 첫 프레임에서 ego 의 미래 8 s(0.1 s 간격, 80 점)를 학습 라벨로 쓴다.
+로그 기반 학습 데이터는 시나리오 첫 프레임에서 ego 의 미래 8 s(0.1 s 간격, 80 점)를 그대로 라벨로 쓴다.
 이 모듈은 그 라벨을
 
-    check_label()       논문 Table 2 기준(제한속도 + 승차감 6 항목)으로 검사하고
+    check_label()       판정 기준(제한속도 + 승차감 6 항목)으로 검사하고
     red_light_check()   신호 인과성 문제(현재 빨간불인데 라벨은 그 lane connector 로 들어감)를 찾고
     LabelCleaner        M2M cleaning MPC(cleaningMPC/) 로 고쳐 EgoState 목록으로 돌려준다.
 
-LabelCleaner 는 `PlutoFeatureBuilder.label_cleaner` 에 그대로 꽂혀, 고친 라벨로 PLUTO 피처를 만든다.
+LabelCleaner 는 feature builder 의 `label_cleaner` 훅(`PlutoFeatureBuilder.label_cleaner`)에 그대로 꽂혀,
+고친 라벨로 학습 샘플을 만든다.
 
 배열 변환(to_mpc_input · to_ego_states)과 판정 규칙은 nuPlan 객체와 numpy 사이의 얇은 층이다.
 MPC 쪽 계산은 전부 cleaningMPC/mpc_utils.py 에 있다.
@@ -19,13 +20,13 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-#: 라벨 간격 [s]. nuPlan 시뮬레이션 간격·PLUTO 라벨 간격과 같다.
+#: 라벨 간격 [s]. nuPlan 시뮬레이션 간격·학습 라벨 간격과 같다.
 DT = 0.1
 
-#: 논문: 후보 라벨은 기록된 1.5 s 이력에 이어 붙여 검사한다(Savitzky–Golay 필터의 앞부분용).
+#: 후보 라벨은 기록된 1.5 s 이력에 이어 붙여 검사한다(Savitzky–Golay 필터의 앞부분용).
 HISTORY_S = 1.5
 
-#: 논문 Table 2 의 판정 기준(Bound in ρ). 원본 검출과 cleaning 결과 검사에 똑같이 쓴다.
+#: 판정 기준(Bound in ρ). 원본 검출과 cleaning 결과 검사에 똑같이 쓴다.
 #: 경계값에 닿아도 위반이다(엄격 부등호). MPC 안의 기준(Stage 1·2)은 여유를 두고 더 좁다
 #: → src/lib/trajectory_cleaning/cleaningMPC/*.yaml
 SPEC: Dict[str, tuple] = {
@@ -37,7 +38,7 @@ SPEC: Dict[str, tuple] = {
     "yaw_accel": (-1.93, 1.93),  # [rad/s^2] nuPlan comfort
 }
 
-#: 회복 구간 계산에 쓰는 물리 한계(논문 Table 2 의 종방향 기준과 같다).
+#: 회복 구간 계산에 쓰는 물리 한계(판정 기준의 종방향 값과 같다).
 SPEC_DECEL = 3.5   # [m/s^2]
 SPEC_JERK = 2.5    # [m/s^3]
 
@@ -84,7 +85,7 @@ def to_mpc_input(anchor, future):
 def to_ego_states(anchor, future, trajectory: np.ndarray, steering: np.ndarray) -> list:
     """MPC 결과 [N, 4] (x, y, heading, v) → EgoState 목록. 시각(time_point)은 원래 라벨 것을 쓴다.
 
-    가속도는 논문처럼 속도·heading 으로 다시 만든다: ax = dv/dt, ay = v·dψ/dt.
+    가속도는 속도·heading 으로 다시 만든다: ax = dv/dt, ay = v·dψ/dt.
     ay 를 0 으로 두면 고친 라벨의 횡가속도 위반이 "고쳐진 것처럼" 사라진다.
     """
     from nuplan.common.actor_state.ego_state import EgoState
@@ -117,7 +118,7 @@ def arc_length(states) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------
-# 검사 — 논문 Table 2
+# 검사 — 판정 기준
 # ---------------------------------------------------------------------------
 
 
@@ -142,7 +143,7 @@ def comfort_series(ego_states) -> Dict[str, np.ndarray]:
 def recovery_time(v0: float, a0: float, limit0: float) -> float:
     """초기 과속 라벨에 허용하는 회복 시간 [s]. 과속이 아니면 0.
 
-    논문: 현재 이미 과속이거나 현재 가속도로는 과속하게 되는 라벨은, 제한속도까지 줄이는 데
+    현재 이미 과속이거나 현재 가속도로는 과속하게 되는 라벨은, 제한속도까지 줄이는 데
     물리적으로 필요한 시간의 3 배(최소 1 s) 동안 속도 위반을 따지지 않는다.
     shortcut: 그 구간에서 "감속 envelope 안에서 줄어드는가" 는 보지 않는다 — 수락 게이트를 넣을 때 함께 넣는다.
     """
@@ -157,7 +158,7 @@ def recovery_time(v0: float, a0: float, limit0: float) -> float:
 
 
 def check_label(map_api, history, anchor, future, recovery: bool = False) -> dict:
-    """라벨 하나를 논문 기준으로 검사한다. 검사 구간은 현재 + 미래(81 상태, 0.1 s 간격).
+    """라벨 하나를 판정 기준으로 검사한다. 검사 구간은 현재 + 미래(81 상태, 0.1 s 간격).
 
     :param recovery: True 면 초기 과속 라벨의 회복 구간(recovery_time)에서는 속도 위반을 세지 않는다.
         cleaning 결과를 볼 때 쓴다. 원본 검출은 False(어느 한 상태라도 넘으면 위반).
@@ -197,7 +198,7 @@ def red_light_check(scenario, anchor, future) -> Optional[dict]:
 
     :return: dict
         token, polygon   빨간불 lane connector
-        enters           라벨(미래)의 차량 중심이 그 다각형에 들어가는가 — PLUTO 가
+        enters           라벨(미래)의 차량 중심이 그 다각형에 들어가는가 — feature builder 가
                          fixed_ego_future_valid_mask 로 라벨 뒷부분을 지우는 조건과 같다
         enter_idx        처음 들어가는 미래 인덱스(없으면 None)
         s_stop           차량 외곽이 다각형에 닿기 직전까지 후륜축이 간 거리 [m] — 정지선 위치.
@@ -258,7 +259,7 @@ def braking_distance(v0: float, a0: float, a_min: float, j_max: float, dt: float
 class LabelCleaner:
     """ego 미래 라벨을 cleaning MPC 로 고친다. PlutoFeatureBuilder.label_cleaner 에 꽂아 쓴다.
 
-    논문처럼 문제가 있는 라벨만 고친다: 논문 기준 위반이 있거나, 빨간불 인과성 문제가 있는 라벨.
+    문제가 있는 라벨만 고친다: 판정 기준 위반이 있거나, 빨간불 인과성 문제가 있는 라벨.
     고치지 못하면(후진, 솔버 실패, 예외) 원래 라벨을 그대로 돌려준다 — M2M 과 같다.
     호출할 때마다 검사·MPC 결과를 self.last 에 남긴다.
 
@@ -319,7 +320,7 @@ class LabelCleaner:
             stop_dist = braking_distance(current[3], current[4],
                                          self.speed_mpc.min_acceleration, self.speed_mpc.max_jerk)
             # 정지선 앞에서 멈출 수 있을 때만 정지 제약을 건다. 못 멈추면(이미 교차로 안,
-            # 너무 가까움) 제약이 infeasible 해지므로 걸지 않고, PLUTO 의 마스크에 맡긴다.
+            # 너무 가까움) 제약이 infeasible 해지므로 걸지 않고, 학습 마스크에 맡긴다.
             red["reachable"] = stop_dist <= red["s_stop"] - STOP_MARGIN
             if red["reachable"]:
                 out["s_stop"] = red["s_stop"]
@@ -330,7 +331,7 @@ class LabelCleaner:
         try:
             result = run_mpc_cleaning_pipeline(current, reference, limits, self.speed_mpc,
                                                self.smoothing_mpc, dt=DT, s_stop=out["s_stop"])
-        except Exception as exc:  # noqa: BLE001 — 샘플 하나 때문에 캐싱 전체가 멈추면 안 된다
+        except Exception as exc:  # noqa: BLE001 — 샘플 하나 때문에 데이터 만들기 전체가 멈추면 안 된다
             out["status"] = f"exception: {exc}"
             return out
         out["result"] = result

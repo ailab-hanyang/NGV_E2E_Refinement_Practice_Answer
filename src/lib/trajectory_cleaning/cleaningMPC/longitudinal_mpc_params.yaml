@@ -7,10 +7,10 @@ T: 80       # Time horizon steps
 dt: 0.1     # Time step duration [s]
 
 # ============== Constraints ============== #
-max_acceleration: 1.8          # [m/s^2] Max longitudinal acceleration (논문 Table 2 Stage 1 hard bound)
-min_acceleration: -3.2         # [m/s^2] Min longitudinal deceleration (논문 Table 2 Stage 1 hard bound)
-max_jerk: 2.0                  # [m/s^3] Max longitudinal jerk (논문 Table 2 Stage 1 hard bound)
-speed_limit_margin: 0.1         # [m/s] Buffer below speed limit for v_ref clamping (논문 m_v)
+max_acceleration: 1.8          # [m/s^2] Max longitudinal acceleration (Stage 1 hard bound)
+min_acceleration: -3.2         # [m/s^2] Min longitudinal deceleration (Stage 1 hard bound)
+max_jerk: 2.0                  # [m/s^3] Max longitudinal jerk (Stage 1 hard bound)
+speed_limit_margin: 0.1         # [m/s] Buffer below speed limit for v_ref clamping (m_v)
 clamping_braking_ratio: 0.7    # [0-1] Braking intensity for v_ref_clamped (1.0=max braking, lower=smoother)
 
 # ============== Cost Weights ============== #

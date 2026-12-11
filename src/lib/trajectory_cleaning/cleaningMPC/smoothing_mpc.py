@@ -9,7 +9,6 @@ M2M-Data `src/cleaning/mpc/smoothing_mpc.py` 를 옮겨 왔다. 바뀐 점:
 
 import numpy as np
 import os
-import time
 import yaml
 
 from acados_template import AcadosOcp, AcadosOcpSolver, AcadosModel
@@ -163,7 +162,7 @@ class SmoothingMPC:
         vel_ref    = SX.sym("vel_ref")
         speed_limit = SX.sym("speed_limit")
 
-        # Remove all agent/pedestrian parameters - only keep reference trajectory and speed limit
+        # 단계마다 바뀌는 값: 기준 궤적 4 개와 제한속도(제한속도는 cost · 제약에 쓰지 않고 자리만 있다)
         p = vertcat(x_ref, y_ref, yaw_ref, vel_ref, speed_limit)  # Total: 5 parameters
 
         # Additional States for Adapting Comfort Metric
@@ -195,7 +194,7 @@ class SmoothingMPC:
         """
         ocp = self._initialize_ocp_base(model)
 
-        # Setup cost expressions (includes risk calculations)
+        # Setup cost expressions (reference tracking + input)
         self._setup_cost_expressions(ocp)
 
         # Setup cost function configuration
@@ -227,13 +226,13 @@ class SmoothingMPC:
 
     def _setup_cost_expressions(self, ocp):
         """
-        Setup cost expressions including risk calculations and reference tracking
+        Setup cost expressions: reference tracking + input costs
         """
         x = ocp.model.x  # [x, y, yaw, v, ax, delta]
         u = ocp.model.u  # [jerk, ddelta]
-        p = ocp.model.p  # [x, y, yaw, v, agent_data, pedestrian_data, ...]
+        p = ocp.model.p  # [x_ref, y_ref, yaw_ref, vel_ref, speed_limit]
 
-        # Parameter indices for new simplified format: [x_ref, y_ref, yaw_ref, vel_ref, speed_limit]
+        # Parameter indices: [x_ref, y_ref, yaw_ref, vel_ref, speed_limit]
         x_ref_idx = 0
         y_ref_idx = 1
         yaw_ref_idx = 2
@@ -303,7 +302,7 @@ class SmoothingMPC:
         ocp.dims.nbu = ocp.constraints.idxbu.shape[0]
         ocp.constraints.idxsbu = np.array([0])
 
-        # 5) Nonlinear Constraints (Comfort + Collision)
+        # 5) Nonlinear Constraints (Comfort)
         self._setup_nonlinear_constraints(ocp)
 
         # 6) Soft Constraint Weights
@@ -311,7 +310,7 @@ class SmoothingMPC:
 
     def _setup_nonlinear_constraints(self, ocp):
         """
-        Setup nonlinear constraints (comfort and speed limit only - no collision)
+        Setup nonlinear constraints: comfort only (speed limit is handled by Stage 1)
         """
         # Comfort constraints only — no speed limit (handled by Stage 1)
         comfort_lh = np.array([-self.max_abs_lat_accel, 0.0, -self.max_abs_yaw_rate, -self.max_abs_yaw_accel])
@@ -325,7 +324,7 @@ class SmoothingMPC:
 
     def _setup_soft_constraint_weights(self, ocp):
         """
-        Setup soft constraint weights (comfort and speed limit only - no collision)
+        Setup soft constraint weights: lon jerk, lon accel, comfort
         """
         # Soft constraint weights: input(1) + state(1) + nonlinear constraints
         comfort_weights = [self.s_comfort] * MPCConstants.COMFORT_CONSTRAINTS
@@ -369,8 +368,101 @@ class SmoothingMPC:
         ocp.solver_options.sim_method_num_steps = 3
         ocp.solver_options.levenberg_marquardt = 1e-3
         ocp.solver_options.line_search_use_sufficient_descent = 1
-        ocp.solver_options.nlp_solver_step_length = 0.7
+        ocp.solver_options.nlp_solver_step_length = 0.7   # acados 0.5.4 는 읽지 않는다. MERIT_BACKTRACKING 은 걸음 1 에서 시작한다
         ocp.solver_options.globalization = 'MERIT_BACKTRACKING'
+
+    # ------------------------------------------------------------------ #
+    #   전처리 — 초기 추정값 · 초기 상태 · 단계별 제약과 파라미터
+    # ------------------------------------------------------------------ #
+    def warm_start_guess(self, x_ref, measured_ax=None, measured_ay=None):
+        """기준 궤적에서 초기 추정값을 만든다.
+
+        가속도는 측정값(measured_ax)이 있으면 그것을, 없으면 기준 속도의 차분을 쓴다.
+        조향각은 측정 횡가속도가 있으면 delta = atan(ay*L/v^2), 없으면 기준 요레이트로
+        delta = yaw_rate*L/v 를 쓴다. jerk · 조향 속도는 그 차분이다.
+
+        :return: states [N, 6] (x, y, yaw, v, ax, delta), controls [N-1, 2] (jerk, ddelta)
+        """
+        # Prevent division by zero when velocity is near zero
+        velocity = np.maximum(np.abs(x_ref[:, 3]), 1e-3)  # per-point minimum velocity
+
+        if measured_ax is not None and len(measured_ax) == len(x_ref):
+            acceleration = np.asarray(measured_ax, dtype=np.float64)
+        else:
+            acceleration = (x_ref[1:, 3] - x_ref[:-1, 3]) / self.dt
+            acceleration = np.append(acceleration[0], acceleration)
+        jerk = (acceleration[1:] - acceleration[:-1]) / self.dt
+
+        if measured_ay is not None and len(measured_ay) == len(x_ref):
+            steering_angle = np.arctan(np.asarray(measured_ay, dtype=np.float64) * self.wheel_base / (velocity ** 2))
+        else:
+            yaw_rate = (x_ref[1:, 2] - x_ref[:-1, 2]) / self.dt
+            yaw_rate = np.append(yaw_rate[0], yaw_rate)
+            steering_angle = yaw_rate * self.wheel_base / velocity
+        steering_angle = np.clip(steering_angle, -np.deg2rad(self.max_delta), np.deg2rad(self.max_delta))
+        delta_steering_angle = np.clip(steering_angle[1:] - steering_angle[:-1],
+                                       -np.deg2rad(self.max_ddelta), np.deg2rad(self.max_ddelta))
+
+        states = np.column_stack([x_ref, acceleration, steering_angle])
+        controls = np.column_stack([jerk, delta_steering_angle])
+        return states, controls
+
+    def set_initial_state(self, x0):
+        """단계 0 의 위치·방향·속도는 x0 로 고정하고, 가속도·조향각은 물리 한계 안에서 풀어 둔다.
+
+        측정·추정한 a0 · delta0 이 기준 궤적과 맞지 않을 때 그대로 고정하면, 첫 스텝에서 큰 jerk 로
+        맞추려 든다. 풀어 두면 solver 가 기준과 맞는 초기 가속도·조향각을 고른다.
+        """
+        lbx_0 = np.asarray(x0, dtype=np.float64).copy()
+        ubx_0 = np.asarray(x0, dtype=np.float64).copy()
+        lbx_0[4] = self.min_lon_accel
+        ubx_0[4] = self.max_lon_accel
+        lbx_0[5] = -np.deg2rad(self.max_delta)
+        ubx_0[5] = np.deg2rad(self.max_delta)
+        self.solver.constraints_set(0, "lbx", lbx_0)
+        self.solver.constraints_set(0, "ubx", ubx_0)
+
+    def set_stage_constraints(self, x_ref, v_band=0.05):
+        """단계 1..T 의 속도를 Stage 1 속도 ±v_band 로 묶는다. 가속도·조향각 bound 는 그대로."""
+        N_stage = x_ref.shape[0]
+        for i in range(1, self.T + 1):
+            v_ref_k = x_ref[min(i - 1, N_stage - 1), 3]
+            self.solver.constraints_set(i, "lbx", np.array([max(v_ref_k - v_band, 0.0), self.min_lon_accel, -np.deg2rad(self.max_delta)]))
+            self.solver.constraints_set(i, "ubx", np.array([v_ref_k + v_band, self.max_lon_accel, np.deg2rad(self.max_delta)]))
+
+    def set_parameters(self, x0, x_ref, speed_limits):
+        """단계마다 cost 가 쓰는 기준 [x_ref, y_ref, yaw_ref, vel_ref, speed_limit] 을 넣는다."""
+        N_stage = x_ref.shape[0]
+        self.solver.set(0, "p", np.hstack([x0[:4], speed_limits[0]]))
+        for i in range(1, self.T + 1):
+            idx = min(i - 1, N_stage - 1)
+            self.solver.set(i, "p", np.hstack([x_ref[idx], speed_limits[idx]]))
+
+    def set_warm_start(self, x0, states, controls):
+        N_stage = states.shape[0]
+        self.solver.set(0, "x", x0)
+        for i in range(1, self.T + 1):
+            self.solver.set(i, "x", states[min(i - 1, N_stage - 1)])
+        for i in range(self.T):
+            self.solver.set(i, "u", controls[min(i, len(controls) - 1)])
+
+    # ------------------------------------------------------------------ #
+    #   최적화
+    # ------------------------------------------------------------------ #
+    def solve_sqp(self):
+        """SQP 를 푼다(최대 nlp_solver_max_iter 회). :return: status, cost"""
+        status = self.solver.solve()
+        return status, self.solver.get_cost()
+
+    # ------------------------------------------------------------------ #
+    #   후처리
+    # ------------------------------------------------------------------ #
+    def extract(self, N_stage=None):
+        """:return: u_pred [N, 2] (jerk, ddelta), x_pred [N, 6] (x, y, yaw, v, ax, delta) — 단계 1..N"""
+        N_stage = self.T if N_stage is None else N_stage
+        u_pred = np.vstack([self.solver.get(k, "u") for k in range(N_stage)])
+        x_pred = np.vstack([self.solver.get(k, "x") for k in range(1, N_stage + 1)])
+        return u_pred, x_pred
 
     # ------------------------------------------------------------------ #
     #                           MPC Solve                                #
@@ -383,16 +475,8 @@ class SmoothingMPC:
               measured_ay: np.ndarray = None,  # (80,) measured lateral accel (warm-start seed)
               ):
         """
-        Solve MPC and return first control + predicted trajectory (without obstacle consideration).
-
-        Parameters
-        ----------
-        x0 : (6,) ndarray [x, y, yaw, v, ax, delta]
-            Current state.
-        x_ref : (80, 4) ndarray [x, y, yaw, v]
-            Reference trajectory.
-        speed_limits : (80,) ndarray
-            Speed limits for each timestep.
+        전처리(warm_start_guess → set_initial_state → set_stage_constraints → set_parameters
+        → set_warm_start) → 최적화(solve_sqp) → 후처리(extract).
 
         Returns
         -------
@@ -401,103 +485,19 @@ class SmoothingMPC:
         status : int
         total_cost : float
         """
-
         if not self.initialized:
             raise RuntimeError("SmoothingMPC is not initialized")
-
-        # Prevent division by zero when velocity is near zero
-        velocity = np.maximum(np.abs(x_ref[:, 3]), 1e-3)  # per-point minimum velocity
-
-        ## Calculate acceleration (warm-start seed)
-        # Use measured longitudinal accel when provided, else derive from ref velocity.
-        if measured_ax is not None and len(measured_ax) == len(x_ref):
-            acceleration = np.asarray(measured_ax, dtype=np.float64)
-        else:
-            acceleration = (x_ref[1:, 3] - x_ref[:-1, 3]) / self.dt
-            acceleration = np.append(acceleration[0], acceleration)
-
-        ## Calculate jerk
-        jerk = (acceleration[1:] - acceleration[:-1]) / self.dt
-
-        ## Calculate steering angle (warm-start seed)
-        # Use measured lateral accel (delta = atan(ay*L/v^2)) when provided,
-        # else derive steering from the reference yaw rate.
-        if measured_ay is not None and len(measured_ay) == len(x_ref):
-            steering_angle = np.arctan(np.asarray(measured_ay, dtype=np.float64) * self.wheel_base / (velocity ** 2))
-        else:
-            yaw_rate = (x_ref[1:, 2] - x_ref[:-1, 2]) / self.dt
-            yaw_rate = np.append(yaw_rate[0], yaw_rate)
-            steering_angle = yaw_rate * self.wheel_base / velocity
-        steering_angle = np.clip(steering_angle, -np.deg2rad(self.max_delta), np.deg2rad(self.max_delta))
-
-        ## Calculate delta steering angle
-        delta_steering_angle = np.clip(steering_angle[1:] - steering_angle[:-1], -np.deg2rad(self.max_ddelta), np.deg2rad(self.max_ddelta))
-
-        ## Calculate total state parameters
-        total_state_parameters = np.column_stack([x_ref, acceleration, steering_angle])
-        total_control_input_parameters = np.column_stack([jerk, delta_steering_angle])
-        
-        # Reference stages
         N_stage = x_ref.shape[0]
         if N_stage < 1:
             raise ValueError("x_ref must have at least two states.")
 
-        # Set Initial State — pin the kinematic states (x, y, yaw, v) to x0, but
-        # leave the two control-derived states free within their physical bounds:
-        #   index 4 (longitudinal accel) -> [min_lon_accel, max_lon_accel]
-        #   index 5 (steering angle)     -> [-max_delta, max_delta]
-        # Hard-pinning a0/delta0 to possibly-inconsistent measured/estimated values
-        # forces a large first-step longitudinal/lateral jerk to reconcile them with
-        # the reference; freeing them lets the solver pick consistent initial
-        # accel/steering and removes the first-step jerk spikes.
-        lbx_0 = np.asarray(x0, dtype=np.float64).copy()
-        ubx_0 = np.asarray(x0, dtype=np.float64).copy()
-        lbx_0[4] = self.min_lon_accel
-        ubx_0[4] = self.max_lon_accel
-        lbx_0[5] = -np.deg2rad(self.max_delta)
-        ubx_0[5] = np.deg2rad(self.max_delta)
-        self.solver.constraints_set(0, "lbx", lbx_0)
-        self.solver.constraints_set(0, "ubx", ubx_0)
+        states, controls = self.warm_start_guess(x_ref, measured_ax, measured_ay)
+        self.set_initial_state(x0)
+        self.set_stage_constraints(x_ref)
+        self.set_parameters(x0, x_ref, speed_limits)
+        self.set_warm_start(x0, states, controls)
 
-        # Warm-start: Initialize solver states with reference trajectory
-        # This ensures smooth transition from current state
-        for i in range(0, self.T+1):
-            if i == 0:
-                # Initial state - use current state
-                self.solver.set(i, "x", x0)
-                self.solver.set(i, "p", np.hstack([x0[:4], speed_limits[0]]))
-            else:
-                # Initialize with reference trajectory + computed dynamics
-                # This provides a good initial guess for the solver
-                idx = min(i-1, N_stage-1)
-                x_init = total_state_parameters[idx]  # [x, y, yaw, v, ax, delta]
+        status, total_cost = self.solve_sqp()
 
-                self.solver.set(i, "x", x_init)
-                # Fix velocity to reference (Stage 2 speed) with tight band
-                v_ref_k = x_ref[idx, 3]
-                v_band = 0.05  # [m/s] allow minimal flexibility for kinematic feasibility
-                self.solver.constraints_set(i, "lbx", np.array([max(v_ref_k - v_band, 0.0), self.min_lon_accel, -np.deg2rad(self.max_delta)]))
-                self.solver.constraints_set(i, "ubx", np.array([v_ref_k + v_band, self.max_lon_accel,  np.deg2rad(self.max_delta)]))
-
-                self.solver.set(i, "p", np.hstack([x_ref[idx], speed_limits[idx]]))
-
-        # Warm-start control inputs with computed reference controls
-        for i in range(0, self.T):
-            idx = min(i, len(total_control_input_parameters)-1)
-            u_init = total_control_input_parameters[idx]  # [jerk, ddelta]
-            self.solver.set(i, "u", u_init)
-
-        # SQP solve
-        start_time = time.time()
-        status = self.solver.solve()
-        total_cost = self.solver.get_cost()
-        # print("[Acados Pure Solving Time] ", time.time() - start_time, " [sec]")
-        # print("[Acados Result] status: ", status)
-        # print("[Acados Result] cost: ", total_cost)
-
-        # Get Result
-        u_pred = np.vstack([self.solver.get(k, "u") for k in range(N_stage)]) # [T, 2], [jerk, ddelta]
-        x_pred = np.vstack([self.solver.get(k, "x") for k in range(1, N_stage + 1)]) # [T, 6], [x, y, yaw, v, ax, delta]
-
+        u_pred, x_pred = self.extract(N_stage)
         return u_pred, x_pred, status, total_cost
-

@@ -201,15 +201,173 @@ class SpeedMPC:
         indices = np.clip(indices, 0, len(speed_limits_original) - 1)
         return speed_limits_original[indices]
 
+    # ------------------------------------------------------------------ #
+    #   전처리 — solver 에 넣을 bound · 초기 추정값 · 추종 목표
+    # ------------------------------------------------------------------ #
+    def clamp_initial_acceleration(self, v0, a0):
+        """최대 jerk 로 감속을 풀어도 속도가 0 아래로 내려가지 않게 a0 를 자른다.
+
+        v_min = v0 - 0.5*a0^2/max_jerk >= 0  →  |a0| <= sqrt(2*v0*max_jerk)
+        """
+        a0_min_multi = -np.sqrt(max(2 * v0 * self.max_jerk, 0))
+        return max(a0, a0_min_multi)
+
+    def stage_bounds(self, v0, a0, cap_profile):
+        """단계 1..T 의 속도 상한 [T].
+
+        상한은 cap_profile(제한속도)이지만, 최대 제동으로 굴려도 내려갈 수 없는 속도 v_f 보다
+        낮게 잡으면 문제가 infeasible 해지므로 v_f + 0.01 아래로는 내리지 않는다(v_recover 도 같은 이유).
+
+        :return: v_upper [T], v_f_braking [T], a_f_braking [T] — 최대 제동으로 굴린 속도·가속도
+        """
+        v_upper = np.zeros(self.T)
+        v_f_braking = np.zeros(self.T)
+        a_f_braking = np.zeros(self.T)
+        v_f, a_f = v0, a0
+        for i in range(1, self.T + 1):
+            jerk_brake = max(-self.max_jerk, (self.min_acceleration - a_f) / self.dt)
+            a_next = a_f + jerk_brake * self.dt
+            v_f = max(v_f + a_f * self.dt + 0.5 * jerk_brake * self.dt**2, 0.0)
+            a_f = a_next
+            cap_val = float(cap_profile[min(i - 1, len(cap_profile) - 1)])
+            v_upper[i - 1] = min(max(cap_val, v_f + 1e-2, self.v_recover), ACADOS_INFTY)  # 제한속도 없음(inf) 처리
+            v_f_braking[i - 1] = v_f
+            a_f_braking[i - 1] = a_f
+        return v_upper, v_f_braking, a_f_braking
+
+    def set_bounds(self, v0, a0, v_upper, s_cap=ACADOS_INFTY):
+        """단계 0 은 현재 상태로 고정하고, 단계 1..T 에 s · v · a 의 bound 를 넣는다."""
+        x0 = np.array([0.0, v0, a0])
+        self.solver.set(0, 'lbx', x0)
+        self.solver.set(0, 'ubx', x0)
+        for i in range(1, self.T + 1):
+            self.solver.set(i, 'lbx', np.array([-ACADOS_INFTY, 0.0, self.min_acceleration]))
+            self.solver.set(i, 'ubx', np.array([s_cap, v_upper[i - 1], self.max_acceleration]))
+
+    def warm_start(self, v0, a0, v_ref, v_upper_target, v_upper_clip):
+        """동역학을 만족하는 초기 추정값. jerk 를 한계 안에서 골라 v_ref 쪽으로 다가간다.
+
+        :param v_upper_target: 다가갈 목표를 이 상한 아래로 낮춘다(None 이면 낮추지 않는다).
+        :param v_upper_clip: 추정 속도가 이 상한을 넘으면 상한 바로 아래로 자른다.
+        :return: X [T+1, 3] (s, v, a), U [T] (jerk)
+        """
+        X = np.zeros((self.T + 1, 3))
+        U = np.zeros(self.T)
+        X[0] = [0.0, v0, a0]
+        s_guess = 0.0
+        v_g, a_g = v0, a0
+        for i in range(1, self.T + 1):
+            v_target = v_ref[min(i - 1, len(v_ref) - 1)]
+            v_ub = v_upper_target[i - 1] if v_upper_target is not None else float('inf')
+            effective_target = min(v_target, v_ub - 1e-3) if v_ub < float('inf') else v_target
+            # 다음 스텝에 effective_target 에 닿는 jerk 를 한계 안으로 자른다
+            jerk_g = np.clip(
+                (effective_target - v_g - a_g * self.dt) / (0.5 * self.dt**2),
+                -self.max_jerk, self.max_jerk)
+            v_g_unclamped = v_g + a_g * self.dt + 0.5 * jerk_g * self.dt**2
+            v_g = max(v_g_unclamped, 0.0)
+            a_g = np.clip(a_g + jerk_g * self.dt, self.min_acceleration, self.max_acceleration)
+            # 속도가 0 에 닿으면 멈춘 상태로 둔다(v=0 인데 a<0 이면 동역학과 맞지 않는다)
+            if v_g_unclamped <= 0.0:
+                v_g = 0.0
+                a_g = 0.0
+                jerk_g = 0.0
+            U[i - 1] = jerk_g
+            s_guess += v_g * self.dt
+            X[i] = [s_guess, v_g, a_g]
+
+        # 상한을 넘는 추정 속도는 상한 바로 아래로 자른다(상한은 hard 제약이다)
+        for i in range(1, self.T + 1):
+            if X[i, 1] > v_upper_clip[i - 1] - 1e-3:
+                X[i, 1] = v_upper_clip[i - 1] - 1e-3
+        return X, U
+
+    def set_warm_start(self, X, U):
+        for i in range(self.T + 1):
+            self.solver.set(i, 'x', X[i])
+        for i in range(self.T):
+            self.solver.set(i, 'u', np.array([U[i]]))
+
+    def set_reference(self, v_ref):
+        """cost 의 추종 목표. y = [v, jerk, s, a] 이고 y_ref = [v_ref, 0, 0, 0] 이다."""
+        for i in range(self.T):
+            self.solver.set(i, 'yref', np.array([v_ref[i], 0.0, 0.0, 0.0]))
+        self.solver.set(self.T, 'yref', np.array([v_ref[-1], 0.0, 0.0]))
+
+    # ------------------------------------------------------------------ #
+    #   최적화
+    # ------------------------------------------------------------------ #
+    def solve_qp(self):
+        """QP 한 번(SQP_RTI 1 회)을 푼다. :return: status, cost"""
+        status = self.solver.solve()
+        total_cost = self.solver.get_cost()
+
+        # Residual-based convergence verification for QP failure (status=4).
+        # acados SQP solves one more QP after convergence; at a degenerate optimal
+        # point (active bounds, semi-definite Hessian) HPIPM returns MINSTEP even
+        # though the NLP has already converged. Verify via KKT residuals.
+        if status not in (0, 2):
+            residuals = self.solver.get_residuals()
+            if max(residuals) < self.tol:
+                status = 0
+        return status, total_cost
+
+    # ------------------------------------------------------------------ #
+    #   후처리
+    # ------------------------------------------------------------------ #
+    def extract(self):
+        """해를 꺼낸다. 단계 1..T 의 상태와 단계 0..T-1 의 입력. :return: s, v, a, jerk 각 [T]"""
+        s_positions = np.zeros(self.T)
+        v_profile = np.zeros(self.T)
+        a_profile = np.zeros(self.T)
+        jerk_profile = np.zeros(self.T)
+        for i in range(self.T):
+            x_i = self.solver.get(i + 1, 'x')
+            s_positions[i] = x_i[0]
+            v_profile[i] = x_i[1]
+            a_profile[i] = x_i[2]
+            jerk_profile[i] = self.solver.get(i, 'u')[0]
+        return s_positions, v_profile, a_profile, jerk_profile
+
+    def position_correction(self, s_positions, v_ref_profile, s_ref,
+                            s_original=None, speed_limits_original=None):
+        """v_ref 를 원래 궤적의 위치(s_ref)에서 MPC 가 실제로 간 위치(s_positions)로 옮긴다.
+
+        v_ref 는 원래 라벨의 시간표대로 만들어졌다. MPC 가 감속해 원래보다 뒤처지면, 같은 시각의
+        v_ref 는 아직 도착하지 않은 위치의 값이다. 뒤처진 단계만 옮기고(앞선 단계는 그대로 두어
+        과속을 막는다), 실제 위치의 제한속도가 더 낮으면 그 값으로 자른다.
+        """
+        # Linear interpolation: v_ref at MPC's actual arc length positions
+        v_ref_at_mpc_pos = np.interp(s_positions, s_ref, v_ref_profile)
+
+        # Only remap when MPC is behind expected position (deceleration delay).
+        # When MPC is ahead (acceleration), keep original to prevent overshoot.
+        for i in range(self.T):
+            s_expected = s_ref[min(i, len(s_ref) - 1)]
+            if s_positions[i] >= s_expected:
+                v_ref_at_mpc_pos[i] = v_ref_profile[i]
+
+        # Clip by speed limit where MPC position has a tighter limit
+        if speed_limits_original is not None and s_original is not None:
+            pos_sl = self._interpolate_speed_limits(
+                s_positions, s_original, speed_limits_original)
+            orig_sl = self._interpolate_speed_limits(
+                s_ref[:len(v_ref_profile)], s_original, speed_limits_original)
+            for i in range(self.T):
+                if pos_sl[i] < orig_sl[i] - 1e-4:
+                    pos_limit = pos_sl[i] - self.speed_limit_margin
+                    v_ref_at_mpc_pos[i] = min(v_ref_at_mpc_pos[i], pos_limit)
+        return v_ref_at_mpc_pos
+
     def solve(self, v0, a0, v_ref_profile, v_upper_profile=None,
               s_original=None, speed_limits_original=None,
               s_ref=None, max_correction_iters=3, s_upper=None):
         """
         Solve for optimal speed profile with position-based v_ref correction.
 
-        After the first solve, MPC positions (s[i]) are extracted and v_ref is
-        remapped from the original trajectory's arc length to the MPC's actual
-        positions. This corrects the time-domain vs position-domain mismatch.
+        전처리(stage_bounds → set_bounds → warm_start → set_reference) → 최적화(solve_qp)
+        → 후처리(extract → position_correction) 를 v_ref 가 더 바뀌지 않을 때까지 최대
+        max_correction_iters 번 되풀이한다.
 
         Args:
             v0: Initial velocity
@@ -226,127 +384,26 @@ class SpeedMPC:
                 앞에서 멈춰야 할 때 넘긴다. None 이면 제약 없음.
 
         Returns:
-            v_profile, a_profile, jerk_profile, status, total_cost
+            v_profile, a_profile, jerk_profile, status, total_cost, diagnostics
         """
         v_ref_effective = np.copy(v_ref_profile)
-
-        # Diagnostic arrays (filled on first correction iteration)
-        v_upper_array = np.zeros(self.T)
-        v_f_braking_array = np.zeros(self.T)
-        a_f_braking_array = np.zeros(self.T)
-        warm_start_v = np.zeros(self.T + 1)
-        warm_start_a = np.zeros(self.T + 1)
-
-        # Clamp a0 so v stays non-negative during max-jerk deceleration
-        # v_min = v0 - 0.5*a0^2/max_jerk >= 0 → |a0| <= sqrt(2*v0*max_jerk)
-        a0_min_multi = -np.sqrt(max(2 * v0 * self.max_jerk, 0))
-        a0 = max(a0, a0_min_multi)
+        a0 = self.clamp_initial_acceleration(v0, a0)
         s_cap = ACADOS_INFTY if s_upper is None else float(s_upper)
 
         for correction_iter in range(max(1, max_correction_iters)):
-            # Set initial state constraint
-            x0 = np.array([0.0, v0, a0])
-            self.solver.set(0, 'lbx', x0)
-            self.solver.set(0, 'ubx', x0)
+            # 전처리
+            v_upper, v_f_braking, a_f_braking = self.stage_bounds(
+                v0, a0, v_upper_profile if v_upper_profile is not None else v_ref_effective)
+            if correction_iter == 0:
+                v_upper_array, v_f_braking_array, a_f_braking_array = v_upper, v_f_braking, a_f_braking
+            self.set_bounds(v0, a0, v_upper, s_cap)
+            X, U = self.warm_start(v0, a0, v_ref_effective,
+                                   v_upper_array if correction_iter == 0 else None, v_upper_array)
+            self.set_warm_start(X, U)
+            self.set_reference(v_ref_effective)
 
-            # Enforce v_ref as hard upper bound with margin for numerical stability
-            v_f, a_f = v0, a0
-            for i in range(1, self.T + 1):
-                jerk_brake = max(-self.max_jerk, (self.min_acceleration - a_f) / self.dt)
-                a_next = a_f + jerk_brake * self.dt
-                v_f = max(v_f + a_f * self.dt + 0.5 * jerk_brake * self.dt**2, 0.0)
-                a_f = a_next
-                idx = min(i - 1, len(v_ref_effective) - 1)
-                # Hard upper bound comes from the speed-limit profile (decoupled
-                # from the tracking reference). Floor it with v_f (min velocity
-                # reachable under max braking) and v_recover for solver feasibility.
-                if v_upper_profile is not None:
-                    cap_val = float(v_upper_profile[min(i - 1, len(v_upper_profile) - 1)])
-                else:
-                    cap_val = float(v_ref_effective[idx])
-                v_upper = min(max(cap_val, v_f + 1e-2, self.v_recover), ACADOS_INFTY)  # 제한속도 없음(inf) 처리
-                lbx = np.array([-ACADOS_INFTY, 0.0, self.min_acceleration])
-                ubx = np.array([s_cap, v_upper, self.max_acceleration])
-                if i < self.T:
-                    self.solver.set(i, 'lbx', lbx)
-                    self.solver.set(i, 'ubx', ubx)
-                else:
-                    self.solver.set(self.T, 'lbx', lbx)
-                    self.solver.set(self.T, 'ubx', ubx)
-                # Record diagnostics (first iteration only)
-                if correction_iter == 0:
-                    v_upper_array[i - 1] = v_upper
-                    v_f_braking_array[i - 1] = v_f
-                    a_f_braking_array[i - 1] = a_f
-
-            # Dynamics-consistent warm-start
-            s_guess = 0.0
-            v_g, a_g = v0, a0
-            jerk_warmstart = np.zeros(self.T)
-            for i in range(self.T + 1):
-                if i == 0:
-                    x_init = np.array([0.0, v0, a0])
-                    warm_start_v[0] = v0
-                    warm_start_a[0] = a0
-                else:
-                    idx = min(i - 1, len(v_ref_effective) - 1)
-                    v_target = v_ref_effective[idx]
-                    # Respect v_upper in targeting to maintain dynamics consistency
-                    v_ub = v_upper_array[i - 1] if correction_iter == 0 else float('inf')
-                    effective_target = min(v_target, v_ub - 1e-3) if v_ub < float('inf') else v_target
-                    # Compute jerk to blend toward effective_target
-                    jerk_g = np.clip(
-                        (effective_target - v_g - a_g * self.dt) / (0.5 * self.dt**2),
-                        -self.max_jerk, self.max_jerk)
-                    v_g_unclamped = v_g + a_g * self.dt + 0.5 * jerk_g * self.dt**2
-                    v_g = max(v_g_unclamped, 0.0)
-                    a_g = np.clip(a_g + jerk_g * self.dt,
-                                  self.min_acceleration, self.max_acceleration)
-                    # When velocity clamped to zero, enforce stopped state
-                    # to maintain dynamics consistency (v=0 with a<0 is infeasible)
-                    if v_g_unclamped <= 0.0:
-                        v_g = 0.0
-                        a_g = 0.0
-                        jerk_g = 0.0
-                    jerk_warmstart[i - 1] = jerk_g
-                    s_guess += v_g * self.dt
-                    x_init = np.array([s_guess, v_g, a_g])
-                    warm_start_v[i] = v_g
-                    warm_start_a[i] = a_g
-                self.solver.set(i, 'x', x_init)
-
-            # Clip warm-start velocity to v_upper (preserve v_ref_clamped as hard upper bound)
-            for i in range(1, self.T + 1):
-                ws_v_i = warm_start_v[i]
-                ub_idx = i - 1
-                if ws_v_i > v_upper_array[ub_idx] - 1e-3:
-                    clipped_v = v_upper_array[ub_idx] - 1e-3
-                    warm_start_v[i] = clipped_v
-                    x_current = self.solver.get(i, 'x')
-                    x_current[1] = clipped_v
-                    self.solver.set(i, 'x', x_current)
-
-            # Dynamics-consistent control warm-start
-            for i in range(self.T):
-                self.solver.set(i, 'u', np.array([jerk_warmstart[i]]))
-
-            # Set v_ref via yref (LINEAR_LS cost)
-            for i in range(self.T):
-                self.solver.set(i, 'yref', np.array([v_ref_effective[i], 0.0, 0.0, 0.0]))
-            self.solver.set(self.T, 'yref', np.array([v_ref_effective[-1], 0.0, 0.0]))
-
-            # Solve
-            status = self.solver.solve()
-            total_cost = self.solver.get_cost()
-
-            # Residual-based convergence verification for QP failure (status=4).
-            # acados SQP solves one more QP after convergence; at a degenerate optimal
-            # point (active bounds, semi-definite Hessian) HPIPM returns MINSTEP even
-            # though the NLP has already converged. Verify via KKT residuals.
-            if status not in (0, 2):
-                residuals = self.solver.get_residuals()
-                if max(residuals) < self.tol:
-                    status = 0
+            # 최적화
+            status, total_cost = self.solve_qp()
 
             # Collect acados diagnostics on failure
             if status not in (0, 2):
@@ -366,62 +423,24 @@ class SpeedMPC:
                 acados_stats_str = None
                 acados_bounds_info = None
 
-            # Extract solution
-            v_profile = np.zeros(self.T)
-            a_profile = np.zeros(self.T)
-            jerk_profile = np.zeros(self.T)
-            s_positions = np.zeros(self.T)
-
-            for i in range(self.T):
-                x_i = self.solver.get(i+1, 'x')
-                s_positions[i] = x_i[0]
-                v_profile[i] = x_i[1]
-                a_profile[i] = x_i[2]
-                u_i = self.solver.get(i, 'u')
-                jerk_profile[i] = u_i[0]
-
-            # Position-based v_ref correction:
-            # Remap v_ref from original trajectory positions to MPC's actual positions.
-            # v_ref_profile already includes the deceleration profile respecting speed
-            # limits, so we only shift it in position space — no additional speed limit
-            # clipping (that would flatten the deceleration ramp to the speed limit).
+            # 후처리
+            s_positions, v_profile, a_profile, jerk_profile = self.extract()
             if s_ref is None or correction_iter >= max_correction_iters - 1:
                 break
-
-            # Linear interpolation: v_ref at MPC's actual arc length positions
-            v_ref_at_mpc_pos = np.interp(s_positions, s_ref, v_ref_profile)
-
-            # Only remap when MPC is behind expected position (deceleration delay).
-            # When MPC is ahead (acceleration), keep original to prevent overshoot.
-            for i in range(self.T):
-                s_expected = s_ref[min(i, len(s_ref) - 1)]
-                if s_positions[i] >= s_expected:
-                    v_ref_at_mpc_pos[i] = v_ref_profile[i]
-
-            # Clip by speed limit where MPC position has a tighter limit
-            if speed_limits_original is not None and s_original is not None:
-                pos_sl = self._interpolate_speed_limits(
-                    s_positions, s_original, speed_limits_original)
-                orig_sl = self._interpolate_speed_limits(
-                    s_ref[:len(v_ref_profile)], s_original, speed_limits_original)
-                for i in range(self.T):
-                    if pos_sl[i] < orig_sl[i] - 1e-4:
-                        pos_limit = pos_sl[i] - self.speed_limit_margin
-                        v_ref_at_mpc_pos[i] = min(v_ref_at_mpc_pos[i], pos_limit)
-
+            v_ref_at_mpc_pos = self.position_correction(
+                s_positions, v_ref_profile, s_ref, s_original, speed_limits_original)
             # Check convergence
-            max_diff = np.max(np.abs(v_ref_effective - v_ref_at_mpc_pos))
-            if max_diff < 1e-3:
+            if np.max(np.abs(v_ref_effective - v_ref_at_mpc_pos)) < 1e-3:
                 break
-
             v_ref_effective = v_ref_at_mpc_pos
 
         speed_mpc_diag = {
             'v_upper_bounds': v_upper_array,
             'v_f_braking': v_f_braking_array,
             'a_f_braking': a_f_braking_array,
-            'warm_start_v': warm_start_v,
-            'warm_start_a': warm_start_a,
+            'warm_start_v': X[:, 1].copy(),
+            'warm_start_a': X[:, 2].copy(),
+            'v_ref_effective': v_ref_effective,
             'acados_stats': acados_stats_str,
             'acados_bounds_info': acados_bounds_info,
         }

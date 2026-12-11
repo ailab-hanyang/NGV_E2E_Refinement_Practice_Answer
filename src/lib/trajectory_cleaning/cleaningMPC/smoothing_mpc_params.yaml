@@ -12,7 +12,7 @@ max_delta:  60.0       # [deg] Max steering angle
 max_ddelta: 28.647     # [deg/s] Max steering rate
 
 # ============== Comfort Constraints ============== #
-# 논문 Table 2 Stage 2 soft bound. 종가속·종저크·횡가속은 운전자 보조 표준 값(Stage 1 과 같음),
+# Stage 2 soft bound. 종가속·종저크·횡가속은 운전자 보조 표준 값(Stage 1 과 같음),
 # 나머지 셋은 nuPlan comfort metric 값이다.
 max_abs_mag_jerk:   8.37    # [m/s^3] Total jerk constraint
 max_abs_lat_accel:  2.85    # [m/s^2] Lateral acceleration

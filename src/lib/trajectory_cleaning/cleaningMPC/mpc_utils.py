@@ -89,10 +89,12 @@ def compute_arc_length(trajectory: np.ndarray) -> np.ndarray:
     """Compute cumulative arc length from (x, y) positions."""
     N = len(trajectory)
     s = np.zeros(N)
+
     for i in range(1, N):
         dx = trajectory[i, 0] - trajectory[i-1, 0]
         dy = trajectory[i, 1] - trajectory[i-1, 1]
         s[i] = s[i-1] + np.sqrt(dx**2 + dy**2)
+
     return s
 
 
@@ -102,6 +104,7 @@ def interpolate_speed_limits(s_query: np.ndarray, s_original: np.ndarray,
     Uses step (nearest-previous) interpolation since speed limits are piecewise constant."""
     indices = np.searchsorted(s_original, s_query, side='right') - 1
     indices = np.clip(indices, 0, len(speed_limits_original) - 1)
+
     return speed_limits_original[indices]
 
 
@@ -232,12 +235,14 @@ def stop_line_reference(v_ref: np.ndarray, v0: float, s_stop: float,
     """
     out = np.zeros(len(v_ref))
     s, v = 0.0, float(v0)
+
     for i in range(len(v_ref)):
         v_cap = np.sqrt(2.0 * decel * max(s_stop - margin - s, 0.0))
         v = float(np.clip(min(v_ref[i], v_cap), v - decel * dt, v + max_accel * dt))
         v = max(v, 0.0)
         s += v * dt
         out[i] = v
+
     return out
 
 
@@ -277,6 +282,272 @@ class MPCCleaningResult:
     s_stop: Optional[float] = None
 
 
+# ---------------------------------------------------------------------------
+# Stage 1 전처리 — 원래 라벨에서 SpeedMPC 의 추종 목표(v_ref_clamped)와 속도 상한(effective_limit)을 만든다
+# ---------------------------------------------------------------------------
+def initial_speed_state(current_state: np.ndarray, speed_mpc_solver):
+    """현재 속도·가속도. :return: v0, a0(solver 한계 안으로 자른 값), a0_original"""
+    v0 = max(float(current_state[3]), 0.0)  # Clamp to non-negative (sensor noise can cause tiny negatives)
+
+    a0_original = float(current_state[4]) if len(current_state) > 4 else 0.0
+    a0 = a0_original
+    if v0 == 0.0 and a0 < 0.0:
+        a0 = 0.0  # Prevent infeasibility: v1 = v0 + a0*dt < 0 violates v >= 0
+
+    # Clamp a0 to solver bounds to prevent initial state constraint infeasibility
+    a0 = np.clip(a0, speed_mpc_solver.min_acceleration, speed_mpc_solver.max_acceleration)
+
+    return v0, a0, a0_original
+
+
+def clean_stationary(reference_trajectory: np.ndarray, qs_thresh: float = 0.1, min_gap: int = 3):
+    """멈춰 있는 구간의 GPS/IMU 잡음을 지운다.
+
+    차가 서 있어도 위치가 조금씩 흔들려 0 이 아닌 작은 속도가 기록된다. 그대로 두면 속도 상한이
+    0.5 → 0.05 → 0.5 처럼 튀어 SpeedMPC 가 infeasible 해진다. qs_thresh 보다 느린 단계를 정지로 보고,
+    정지 구간 사이의 min_gap 스텝 이하 틈도 정지로 메운 뒤, 정지 구간의 속도를 0, 위치·방향을 고정한다.
+
+    :return: reference_trajectory (정리한 사본 또는 원본), stationary_mask [N]
+    """
+    v_ref_original = reference_trajectory[:, 3]
+    N = len(v_ref_original)
+    stationary_mask = v_ref_original < qs_thresh
+
+    # Morphological closing: fill short non-stationary gaps between stationary segments.
+    i = 0
+    while i < N:
+        if not stationary_mask[i]:
+            j = i
+            while j < N and not stationary_mask[j]:
+                j += 1
+            gap_len = j - i
+            if gap_len <= min_gap:
+                left_ok = (i == 0) or stationary_mask[i - 1]
+                right_ok = (j < N) and stationary_mask[j]
+                if left_ok and right_ok:
+                    stationary_mask[i:j] = True
+            i = j
+        else:
+            i += 1
+
+    if np.any(stationary_mask):
+        reference_trajectory = reference_trajectory.copy()
+        v_ref_original = v_ref_original.copy()
+        v_ref_original[stationary_mask] = 0.0
+
+        # Clean position: freeze x, y, heading during consecutive stationary segments
+        # to prevent arc-length accumulation from GPS noise
+        for i in range(1, N):
+            if stationary_mask[i] and stationary_mask[i - 1]:
+                reference_trajectory[i, 0] = reference_trajectory[i - 1, 0]
+                reference_trajectory[i, 1] = reference_trajectory[i - 1, 1]
+                reference_trajectory[i, 2] = reference_trajectory[i - 1, 2]
+
+        reference_trajectory[:, 3] = v_ref_original
+
+    return reference_trajectory, stationary_mask
+
+
+def position_speed_limit(v0: float, v_ref: np.ndarray, s_original: np.ndarray,
+                         speed_limits: np.ndarray, margin: float, dt: float = 0.1) -> np.ndarray:
+    """단계마다 "그 시각에 있을 위치"의 제한속도 - margin [N].
+
+    위치는 원래 라벨 속도로 굴린 추정값과 원래 라벨의 위치 중 앞선 쪽을 쓴다.
+    """
+    N = len(v_ref)
+    effective_limit = np.zeros(N)
+    s_est = 0.0
+    v_est = v0
+
+    for i in range(N):
+        s_est += v_est * dt
+
+        s_ref_i = s_original[min(i, len(s_original) - 1)]
+        s_lookup = max(s_est, s_ref_i)
+        sl_at_pos = interpolate_speed_limits(np.array([s_lookup]), s_original, speed_limits)[0]
+        effective_limit[i] = sl_at_pos - margin
+
+        v_est = float(v_ref[min(i, len(v_ref) - 1)])
+
+    return effective_limit
+
+
+def backward_sweep(effective_limit: np.ndarray, decel_per_step: float) -> np.ndarray:
+    """뒤에서 앞으로 훑어, 앞으로 낮아질 제한속도를 감속 한계만큼 미리 당겨 온다.
+
+    단계 i 의 상한은 단계 i+1 의 상한 + 한 스텝에 줄일 수 있는 속도(decel_per_step) 를 넘지 않는다.
+    """
+    effective_limit = effective_limit.copy()
+
+    for i in range(len(effective_limit) - 2, -1, -1):
+        effective_limit[i] = min(effective_limit[i], effective_limit[i + 1] + decel_per_step)
+
+    return effective_limit
+
+
+def forward_braking_pass(v0: float, a0: float, effective_limit: np.ndarray, s_original: np.ndarray,
+                         speed_limits: np.ndarray, margin: float, max_jerk: float, min_accel: float,
+                         braking_ratio: float, dt: float = 0.1):
+    """앞으로 굴리며 제한속도 위에서는 제동하는 속도 v_min_forward 를 만든다.
+
+    과속이 클수록 세게(sqrt 비례, jerk·감속 한계의 braking_ratio 배까지) 제동한다. 굴린 위치로
+    제한속도를 다시 읽어 effective_limit 도 더 낮으면 고친다.
+
+    :return: v_min_forward [N] — 과속 구간에서 추종 목표의 하한, effective_limit [N] (고친 사본)
+    """
+    effective_limit = effective_limit.copy()
+    N = len(effective_limit)
+
+    # Compute braking scaling factor after backward sweep (effective_limit may be lowered)
+    max_initial_overspeed = max(v0 - effective_limit[0], 0.1)
+
+    v_min_forward = np.zeros(N)
+    v_f, a_f = v0, a0
+    s_f = 0.0
+
+    for i in range(N):
+        s_f += v_f * dt
+
+        # Refine effective_limit with actual forward-pass position
+        s_ref_i = s_original[min(i, len(s_original) - 1)]
+        s_lookup = max(s_f, s_ref_i)
+        sl_at_pos = interpolate_speed_limits(np.array([s_lookup]), s_original, speed_limits)[0]
+        effective_limit[i] = min(effective_limit[i], sl_at_pos - margin)
+
+        overspeed = max(v_f - effective_limit[i], 0.0)
+        if overspeed > 0:
+            # sqrt scaling: strong braking when far above limit, gentle near limit
+            speed_factor = max(min(overspeed / max_initial_overspeed, 1.0) ** 0.5, 0.15)
+            cj = max_jerk * braking_ratio * speed_factor
+            ca = min_accel * braking_ratio * speed_factor
+            jerk_brake = max(-cj, (ca - a_f) / dt)
+        else:
+            # At or below limit: gently reduce remaining deceleration toward zero
+            jerk_brake = min(max(0.0, -a_f / dt), max_jerk) if a_f < 0 else 0.0
+
+        a_f_next = a_f + jerk_brake * dt
+        v_f = max(v_f + a_f * dt + 0.5 * jerk_brake * dt**2, 0.0)
+        a_f = a_f_next
+        v_min_forward[i] = v_f
+
+    return v_min_forward, effective_limit
+
+
+def clamp_speed_reference(v_ref: np.ndarray, v0: float, effective_limit: np.ndarray,
+                          v_min_forward: np.ndarray) -> np.ndarray:
+    """추종 목표. 과속 단계만 [v_min_forward, effective_limit] 안으로 자르고 나머지는 원래 속도 그대로."""
+    needs_clamping = np.any(v_ref > effective_limit) or (v0 > effective_limit[0])
+    v_ref_clamped = np.copy(v_ref)
+
+    if not needs_clamping:
+        return v_ref_clamped
+
+    for i in range(len(v_ref)):
+        if v_ref[i] > effective_limit[i]:
+            upper = effective_limit[i]
+            lower = v_min_forward[i]
+            v_ref_clamped[i] = np.clip(v_ref[i], lower, max(upper, lower))
+
+    return v_ref_clamped
+
+
+def prepare_speed_reference(current_state: np.ndarray, reference_trajectory_original: np.ndarray,
+                            speed_limits_mpc: np.ndarray, speed_mpc_solver, dt: float = 0.1,
+                            s_stop: Optional[float] = None) -> dict:
+    """Stage 1 전처리 전체. 위 함수들을 차례로 부른다.
+
+    :return: dict — v0, a0, a0_original, reference(정지 구간 정리), stationary_mask, s_original,
+        limit_position(위치 기반 제한속도), limit_swept(backward sweep 뒤), effective_limit(최종 상한),
+        v_min_forward, v_ref_clamped(추종 목표), s_ref_correction(위치 보정 기준, 정지선이면 None)
+    """
+    v0, a0, a0_original = initial_speed_state(current_state, speed_mpc_solver)
+    reference, stationary_mask = clean_stationary(reference_trajectory_original)
+
+    v_ref_original = reference[:, 3]
+    margin = speed_mpc_solver.speed_limit_margin
+    braking_ratio = speed_mpc_solver.clamping_braking_ratio
+
+    s_original = compute_arc_length(reference)
+    limit_position = position_speed_limit(v0, v_ref_original, s_original, speed_limits_mpc, margin, dt)
+
+    limit_swept = backward_sweep(limit_position, abs(speed_mpc_solver.min_acceleration) * braking_ratio * dt)
+
+    v_min_forward, effective_limit = forward_braking_pass(
+        v0, a0, limit_swept, s_original, speed_limits_mpc, margin,
+        speed_mpc_solver.max_jerk, speed_mpc_solver.min_acceleration, braking_ratio, dt)
+
+    v_ref_clamped = clamp_speed_reference(v_ref_original, v0, effective_limit, v_min_forward)
+
+    s_ref_correction = s_original
+    if s_stop is not None:
+        # 신호 인과성: s 상한만 걸면 QP 가 로그 속도를 끝까지 따라가다 지평선 끝에서 정지선에
+        # "닿기만" 하는 해를 낸다. 정지선 앞에서 멈추는 속도 기준을 같이 준다.
+        v_ref_clamped = np.minimum(v_ref_clamped, stop_line_reference(
+            v_ref_clamped, v0, s_stop,
+            decel=abs(speed_mpc_solver.min_acceleration) * braking_ratio,
+            max_accel=speed_mpc_solver.max_acceleration, dt=dt))
+
+        # 이 기준은 이미 위치(s)를 따라 만든 것이라, SpeedMPC 의 시간→위치 v_ref 보정을 끈다.
+        s_ref_correction = None
+
+    return {"v0": v0, "a0": a0, "a0_original": a0_original, "reference": reference,
+            "stationary_mask": stationary_mask, "s_original": s_original,
+            "limit_position": limit_position, "limit_swept": limit_swept,
+            "effective_limit": effective_limit, "v_min_forward": v_min_forward,
+            "v_ref_clamped": v_ref_clamped, "s_ref_correction": s_ref_correction, "s_stop": s_stop}
+
+
+def solve_speed(prep: dict, speed_limits_mpc: np.ndarray, speed_mpc_solver, max_warmup_iters: int = 50):
+    """Stage 1 최적화. status 0 이 나올 때까지 최대 max_warmup_iters 번 다시 푼다.
+
+    :return: v, a, jerk, status, cost, diagnostics — SpeedMPC.solve 와 같다
+    """
+    out = None
+
+    for _ in range(max_warmup_iters):
+        out = speed_mpc_solver.solve(prep["v0"], prep["a0"], prep["v_ref_clamped"], prep["effective_limit"],
+                                     s_original=prep["s_original"], speed_limits_original=speed_limits_mpc,
+                                     s_ref=prep["s_ref_correction"], s_upper=prep["s_stop"])
+
+        if out[3] == 0:
+            break
+
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Stage 2 전처리 — 전역 좌표를 현재 ego 기준 좌표로
+# ---------------------------------------------------------------------------
+def to_ego_frame(trajectory: np.ndarray, current_state: np.ndarray) -> np.ndarray:
+    """[N, 4+] (x, y, heading, ...) 를 현재 후륜축 위치·방향 기준 좌표로 옮긴다(float64, UTM 정밀도)."""
+    current_position_x = float(current_state[0])
+    current_position_y = float(current_state[1])
+    current_heading = float(current_state[2])
+
+    cos_heading = np.cos(current_heading)
+    sin_heading = np.sin(current_heading)
+
+    out = trajectory.astype(np.float64).copy()
+
+    dx = out[:, 0] - current_position_x
+    dy = out[:, 1] - current_position_y
+    out[:, 0] = dx * cos_heading + dy * sin_heading
+    out[:, 1] = -dx * sin_heading + dy * cos_heading
+
+    out[:, 2] = np.arctan2(np.sin(out[:, 2] - current_heading), np.cos(out[:, 2] - current_heading))
+
+    return out
+
+
+def smoothing_initial_state(current_state: np.ndarray, v0: float, a0: float) -> np.ndarray:
+    """Stage 2 의 현재 상태 [x, y, yaw, v, ax, delta]. ego 기준 좌표라 위치·방향은 0 이다."""
+    return np.array([
+        0.0, 0.0, 0.0, v0,
+        a0,
+        current_state[5] if len(current_state) > 5 else 0.0
+    ], dtype=np.float64)
+
+
 def run_mpc_cleaning_pipeline(
     current_state: np.ndarray,
     reference_trajectory_original: np.ndarray,
@@ -291,9 +562,10 @@ def run_mpc_cleaning_pipeline(
 ) -> MPCCleaningResult:
     """
     Run the 3-step MPC cleaning pipeline:
-      1. Longitudinal Speed MPC (with forward/backward feasibility pass)
-      2. Trajectory resampling with new velocity profile
-      3. Standard 6D MPC for smoothing
+      1. Longitudinal Speed MPC — 전처리 prepare_speed_reference, 최적화 solve_speed
+      2. Trajectory resampling with new velocity profile — Stage 1 후처리
+      3. Standard 6D MPC for smoothing — 전처리 to_ego_frame, 최적화 SmoothingMPC.solve,
+         후처리 generate_mpc_absolute_output
 
     Args:
         current_state: [6] array [x, y, heading, v, ax, delta]
@@ -311,161 +583,13 @@ def run_mpc_cleaning_pipeline(
         Check speed_mpc_status / smoothing_mpc_status (0 or 2 = success) to determine if solvers converged.
     """
     # ==== Step 1: Longitudinal Speed MPC ====
-    v0 = max(float(current_state[3]), 0.0)  # Clamp to non-negative (sensor noise can cause tiny negatives)
-    a0_original = float(current_state[4]) if len(current_state) > 4 else 0.0
-    a0 = a0_original
-    if v0 == 0.0 and a0 < 0.0:
-        a0 = 0.0  # Prevent infeasibility: v1 = v0 + a0*dt < 0 violates v >= 0
-    # Clamp a0 to solver bounds to prevent initial state constraint infeasibility
-    a0 = np.clip(a0, speed_mpc_solver.min_acceleration, speed_mpc_solver.max_acceleration)
-    v_ref_original = reference_trajectory_original[:, 3]
-    N = len(v_ref_original)
+    prep = prepare_speed_reference(current_state, reference_trajectory_original, speed_limits_mpc,
+                                   speed_mpc_solver, dt=dt, s_stop=s_stop)
+    reference_trajectory_original = prep["reference"]
 
-    # === Quasi-stationary preprocessing ===
-    # When a vehicle is stopped, GPS/IMU noise creates small position oscillations
-    # that result in near-zero but nonzero v_ref values. These cause SpeedMPC
-    # infeasibility when used as hard upper bounds. Detect and clean these segments.
-    QS_THRESH = 0.1  # m/s — below this, vehicle is considered stationary
-    stationary_mask = v_ref_original < QS_THRESH
+    v_profile_new, a_profile_new, jerk_profile_new, speed_mpc_status, speed_mpc_cost, speed_mpc_diag = (
+        solve_speed(prep, speed_limits_mpc, speed_mpc_solver, max_warmup_iters))
 
-    # Morphological closing: fill short non-stationary gaps between stationary segments.
-    # GPS noise can produce isolated spikes (e.g. 0.0502, 0.0721) just above QS_THRESH
-    # that create infeasible v_upper jumps (0.5 → 0.05 → 0.5 in one step).
-    MIN_GAP = 3
-    i = 0
-    while i < N:
-        if not stationary_mask[i]:
-            j = i
-            while j < N and not stationary_mask[j]:
-                j += 1
-            gap_len = j - i
-            if gap_len <= MIN_GAP:
-                left_ok = (i == 0) or stationary_mask[i - 1]
-                right_ok = (j < N) and stationary_mask[j]
-                if left_ok and right_ok:
-                    stationary_mask[i:j] = True
-            i = j
-        else:
-            i += 1
-
-    if np.any(stationary_mask):
-        reference_trajectory_original = reference_trajectory_original.copy()
-        v_ref_original = v_ref_original.copy()
-
-        # Clean speed: set to 0 in stationary segments
-        v_ref_original[stationary_mask] = 0.0
-
-        # Clean position: freeze x, y, heading during consecutive stationary segments
-        # to prevent arc-length accumulation from GPS noise
-        for i in range(1, N):
-            if stationary_mask[i] and stationary_mask[i - 1]:
-                reference_trajectory_original[i, 0] = reference_trajectory_original[i - 1, 0]
-                reference_trajectory_original[i, 1] = reference_trajectory_original[i - 1, 1]
-                reference_trajectory_original[i, 2] = reference_trajectory_original[i - 1, 2]
-
-        reference_trajectory_original[:, 3] = v_ref_original
-
-    # Feasibility-aware v_ref clamping
-    # Only clamp when speed limit violations exist; otherwise use original as-is
-    solver_max_jerk = speed_mpc_solver.max_jerk
-    solver_min_accel = speed_mpc_solver.min_acceleration
-    speed_limit_margin = speed_mpc_solver.speed_limit_margin
-    braking_ratio = speed_mpc_solver.clamping_braking_ratio
-
-    # Position-based speed limit: build (arc_length, speed_limit) lookup table
-    s_original = compute_arc_length(reference_trajectory_original)
-
-
-    # Step 1: Compute position-based effective speed limits at each timestep
-    effective_limit = np.zeros(N)
-    s_est = 0.0
-    v_est = v0
-    for i in range(N):
-        s_est += v_est * dt
-        s_ref_i = s_original[min(i, len(s_original) - 1)]
-        s_lookup = max(s_est, s_ref_i)
-        sl_at_pos = interpolate_speed_limits(np.array([s_lookup]), s_original, speed_limits_mpc)[0]
-        effective_limit[i] = sl_at_pos - speed_limit_margin
-        # Rough position estimate using original reference speed
-        v_est = float(v_ref_original[min(i, len(v_ref_original) - 1)])
-
-    # Step 2: Backward sweep — propagate lower future speed limits backward
-    # so the forward pass detects overspeed earlier at speed limit transitions
-    decel_per_step = abs(solver_min_accel) * braking_ratio * dt
-    for i in range(N - 2, -1, -1):
-        max_v_here = effective_limit[i + 1] + decel_per_step
-        effective_limit[i] = min(effective_limit[i], max_v_here)
-
-    # Compute braking scaling factor after backward sweep (effective_limit may be lowered)
-    max_initial_overspeed = max(v0 - effective_limit[0], 0.1)
-
-    # Step 3: Forward pass — smooth deceleration using swept effective limits
-    v_min_forward = np.zeros(N)
-    v_f, a_f = v0, a0
-    s_f = 0.0
-    for i in range(N):
-        s_f += v_f * dt
-        # Refine effective_limit with actual forward-pass position
-        s_ref_i = s_original[min(i, len(s_original) - 1)]
-        s_lookup = max(s_f, s_ref_i)
-        sl_at_pos = interpolate_speed_limits(np.array([s_lookup]), s_original, speed_limits_mpc)[0]
-        effective_limit[i] = min(effective_limit[i], sl_at_pos - speed_limit_margin)
-
-        overspeed = max(v_f - effective_limit[i], 0.0)
-        if overspeed > 0:
-            # sqrt scaling: strong braking when far above limit, gentle near limit
-            speed_factor = max(min(overspeed / max_initial_overspeed, 1.0) ** 0.5, 0.15)
-            cj = solver_max_jerk * braking_ratio * speed_factor
-            ca = solver_min_accel * braking_ratio * speed_factor
-            jerk_brake = max(-cj, (ca - a_f) / dt)
-        else:
-            # At or below limit: gently reduce remaining deceleration toward zero
-            jerk_brake = min(max(0.0, -a_f / dt), solver_max_jerk) if a_f < 0 else 0.0
-        a_f_next = a_f + jerk_brake * dt
-        v_f = max(v_f + a_f * dt + 0.5 * jerk_brake * dt**2, 0.0)
-        a_f = a_f_next
-        v_min_forward[i] = v_f
-
-    needs_clamping = np.any(v_ref_original > effective_limit) or (v0 > effective_limit[0])
-
-    if not needs_clamping:
-        # No speed limit violation — use original reference directly
-        v_ref_clamped = np.copy(v_ref_original)
-    else:
-        # Clamp only in overspeed region; use original where no violation
-        v_ref_clamped = np.copy(v_ref_original)
-        for i in range(N):
-            if v_ref_original[i] <= effective_limit[i]:
-                # No violation — use original directly
-                v_ref_clamped[i] = v_ref_original[i]
-            else:
-                # Overspeed region — clip between v_min_forward and effective_limit
-                upper = effective_limit[i]
-                lower = v_min_forward[i]
-                v_ref_clamped[i] = np.clip(v_ref_original[i], lower, max(upper, lower))
-
-    s_ref_correction = s_original
-    if s_stop is not None:
-        # 신호 인과성: s 상한만 걸면 QP 가 로그 속도를 끝까지 따라가다 지평선 끝에서 정지선에
-        # "닿기만" 하는 해를 낸다. 정지선 앞에서 멈추는 속도 기준을 같이 준다.
-        v_ref_clamped = np.minimum(v_ref_clamped, stop_line_reference(
-            v_ref_clamped, v0, s_stop,
-            decel=abs(solver_min_accel) * braking_ratio,
-            max_accel=speed_mpc_solver.max_acceleration, dt=dt))
-        # 이 기준은 이미 위치(s)를 따라 만든 것이라, SpeedMPC 의 시간→위치 v_ref 보정을 끈다.
-        s_ref_correction = None
-
-    # Solve longitudinal speed MPC with warm-up
-    speed_mpc_status = None
-    speed_mpc_diag = {}
-    for _ in range(max_warmup_iters):
-        v_profile_new, a_profile_new, jerk_profile_new, speed_mpc_status, speed_mpc_cost, speed_mpc_diag = (
-            speed_mpc_solver.solve(v0, a0, v_ref_clamped, effective_limit,
-                                       s_original=s_original, speed_limits_original=speed_limits_mpc,
-                                       s_ref=s_ref_correction, s_upper=s_stop)
-        )
-        if speed_mpc_status == 0:
-            break
     # ==== Step 2: Resample Trajectory ====
     reference_trajectory_resampled = resample_trajectory(
         reference_trajectory_original, v_profile_new, dt=dt
@@ -473,47 +597,15 @@ def run_mpc_cleaning_pipeline(
 
     # Recompute speed limits for resampled trajectory positions
     s_resampled = compute_arc_length(reference_trajectory_resampled)
-    speed_limits_resampled = interpolate_speed_limits(s_resampled, s_original, speed_limits_mpc)
+    speed_limits_resampled = interpolate_speed_limits(s_resampled, prep["s_original"], speed_limits_mpc)
 
     # ==== Step 3: Standard 6D MPC for smoothing ====
-    mpc_input_current_state = np.array([
-        0.0, 0.0, 0.0, v0,
-        a0,
-        current_state[5] if len(current_state) > 5 else 0.0
-    ], dtype=np.float64)
-
-    # Ego-frame coordinate transform (float64 for UTM precision)
-    current_position_x = float(current_state[0])
-    current_position_y = float(current_state[1])
-    current_heading = float(current_state[2])
-    cos_heading = np.cos(current_heading)
-    sin_heading = np.sin(current_heading)
-
-    # Convert original reference to ego frame (for diagnostics/plotting)
-    mpc_input_ref_original = reference_trajectory_original.astype(np.float64).copy()
-    dx_orig = mpc_input_ref_original[:, 0] - current_position_x
-    dy_orig = mpc_input_ref_original[:, 1] - current_position_y
-    mpc_input_ref_original[:, 0] = dx_orig * cos_heading + dy_orig * sin_heading
-    mpc_input_ref_original[:, 1] = -dx_orig * sin_heading + dy_orig * cos_heading
-    mpc_input_ref_original[:, 2] = np.arctan2(
-        np.sin(mpc_input_ref_original[:, 2] - current_heading),
-        np.cos(mpc_input_ref_original[:, 2] - current_heading)
-    )
-
-    # Convert resampled reference to ego frame (MPC input)
-    mpc_input_reference_trajectory = reference_trajectory_resampled.astype(np.float64)
-    dx = mpc_input_reference_trajectory[:, 0] - current_position_x
-    dy = mpc_input_reference_trajectory[:, 1] - current_position_y
-    mpc_input_reference_trajectory[:, 0] = dx * cos_heading + dy * sin_heading
-    mpc_input_reference_trajectory[:, 1] = -dx * sin_heading + dy * cos_heading
-    mpc_input_reference_trajectory[:, 2] = np.arctan2(
-        np.sin(mpc_input_reference_trajectory[:, 2] - current_heading),
-        np.cos(mpc_input_reference_trajectory[:, 2] - current_heading)
-    )
+    mpc_input_current_state = smoothing_initial_state(current_state, prep["v0"], prep["a0"])
+    mpc_input_ref_original = to_ego_frame(reference_trajectory_original, current_state)   # 그림·진단용
+    mpc_input_reference_trajectory = to_ego_frame(reference_trajectory_resampled, current_state)
 
     # SmoothingMPC uses full SQP (max_iter=100 per call) — single call is sufficient.
     # Unlike SpeedMPC (RTI), repeated calls won't improve convergence.
-    smoothing_mpc_status = None
     u_mpc_pred, x_mpc_pred, smoothing_mpc_status, mpc_total_cost = (
         smoothing_mpc_solver.solve(
             mpc_input_current_state,
@@ -523,6 +615,7 @@ def run_mpc_cleaning_pipeline(
             measured_ay=measured_ay,
         )
     )
+
     # Convert MPC result to absolute coordinates
     mpc_solved_relative_traj = x_mpc_pred[:, :4]  # [x, y, heading, v]
     mpc_solved_absolute_traj = generate_mpc_absolute_output(
@@ -535,7 +628,7 @@ def run_mpc_cleaning_pipeline(
         v_profile_new=v_profile_new,
         a_profile_new=a_profile_new,
         jerk_profile_new=jerk_profile_new,
-        v_ref_clamped=v_ref_clamped,
+        v_ref_clamped=prep["v_ref_clamped"],
         speed_mpc_status=speed_mpc_status,
         speed_mpc_total_cost=speed_mpc_cost,
         reference_trajectory_resampled=reference_trajectory_resampled,
@@ -548,12 +641,12 @@ def run_mpc_cleaning_pipeline(
         mpc_input_reference_trajectory=mpc_input_reference_trajectory,
         mpc_input_reference_trajectory_original=mpc_input_ref_original,
         mpc_input_current_state=mpc_input_current_state,
-        s_original=s_original,
+        s_original=prep["s_original"],
         s_resampled=s_resampled,
         speed_limits_resampled=speed_limits_resampled,
-        effective_limit=effective_limit,
+        effective_limit=prep["effective_limit"],
         speed_mpc_diagnostics=speed_mpc_diag,
-        stationary_mask=stationary_mask,
-        a0_original=a0_original,
+        stationary_mask=prep["stationary_mask"],
+        a0_original=prep["a0_original"],
         s_stop=s_stop,
     )
