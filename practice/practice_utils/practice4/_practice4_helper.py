@@ -767,7 +767,7 @@ def iterate_table(iters: Sequence[dict]):
     """반복마다 cost 와 acados 잔차를 표로."""
     import pandas as pd
 
-    rows = [{"반복": it["iter"], "status": it["status"], "cost": it["cost"],
+    rows = [{"반복": it["iter"], "cost": it["cost"],
              **{name: it["residuals"][k] for k, name in enumerate(RESIDUALS)}} for it in iters]
     return pd.DataFrame(rows).set_index("반복")
 
