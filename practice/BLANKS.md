@@ -6,6 +6,9 @@
 > `src/lib/trajectory_refinement/refinementMPC/refinement_mpc_solver_answer.py`, 빈칸별 해설과 정답 코드는
 > `practice3_ml_planner_refinement_ans.ipynb` §5·§6 에 있다.
 >
+> 실습 3 은 소스를 직접 고치는 방식이라 다시 빌드 · 백업 · 커널 재시작에 주의할 점이 있다. 맨 아래
+> [실습 3 빈칸을 채울 때 주의할 점](#실습-3-빈칸을-채울-때-주의할-점) 에 모아 두었다.
+>
 > 손으로 관리하는 문서다. 빈칸을 바꾸면 빈칸본 · `_ans` 노트북 · 이 문서를 함께 고친다.
 
 ## 규약
@@ -397,3 +400,94 @@ error = np.linalg.norm(prev_xy - cur_xy, axis=1).mean()
 ```python
 score = np.mean(errors <= threshold)
 ```
+
+---
+
+
+# 실습 3 빈칸을 채울 때 주의할 점
+
+실습 3 의 §5·§6 에서는
+[`refinement_mpc_solver.py`](../src/lib/trajectory_refinement/refinementMPC/refinement_mpc_solver.py) 의
+**원본 파일을 직접 고쳐서** MPC 를 완성합니다. 이 파일에는 `# TODO` 로 비워 둔 빈칸이 8 곳 있고,
+정답은 같은 폴더의
+[`refinement_mpc_solver_answer.py`](../src/lib/trajectory_refinement/refinementMPC/refinement_mpc_solver_answer.py)
+에 그대로 들어 있습니다. 정답 파일은 어디에서도 import 하지 않으므로 실행에는 영향을 주지 않습니다.
+
+막혔을 때는 정답과 비교해 보고, 처음부터 다시 하고 싶으면 정답으로 되돌리면 됩니다.
+
+```bash
+cd src/lib/trajectory_refinement/refinementMPC
+
+diff -u refinement_mpc_solver.py refinement_mpc_solver_answer.py   # 막혔을 때 정답과 비교
+cp refinement_mpc_solver_answer.py refinement_mpc_solver.py        # 정답으로 되돌리기
+```
+
+되돌린 뒤에는 꼭 `bash script/build_mpc.sh` 로 다시 빌드하세요. 이유는 바로 아래 ① 에 있습니다.
+
+원본을 직접 고치는 방식이라, 다음 세 가지를 알고 시작하면 헤매는 시간을 크게 줄일 수 있습니다.
+
+## ① 코드를 고쳐도 실제 계산은 다시 빌드해야 바뀝니다
+
+`refinement_mpc_params.yaml` 의 `b_acados_generation` 은 `false` 로 되어 있습니다. 그래서
+`RefinementMPC.__init__` 은 `CreateModel()` 과 `SetupOCP()` 를 **호출은 하지만 그 결과를 쓰지
+않고**, 이미 빌드해 둔 `.so` 를 불러와 씁니다(`build=False, generate=False`). 그 결과 고친 내용이
+반영되는 곳과 그렇지 않은 곳이 갈립니다.
+
+| 어디서 보나요 | 고친 내용이 반영되나요 |
+|---|---|
+| §5·§6 의 관찰 셀 (`mpc.model.f_expl_expr`, `mpc.ocp.constraints.lbx` 등) | **반영됩니다** — 화면의 값이 바뀝니다 |
+| §7 의 `Solve()`, §8 의 Closed-loop 주행 | **반영되지 않습니다** — 예전 `.so` 로 계산합니다 |
+
+"코드도 고쳤고 화면 숫자도 바뀌었는데 궤적만 그대로"인 상황이 바로 여기서 생깁니다. 다시 빌드하는
+데는 **2 초 정도**밖에 걸리지 않으니, 빈칸 하나를 채울 때마다 빌드해도 괜찮습니다.
+
+```bash
+bash script/build_mpc.sh        # 코드 생성 + 컴파일. 끝나면 노트북 커널을 재시작합니다
+```
+
+yaml 의 `b_acados_generation` 을 직접 `true` 로 바꾸면 안 됩니다. 시뮬레이션의 병렬 워커들이
+`__setstate__` → `__init__` 경로로 같은 폴더에 동시에 코드를 생성하려고 하기 때문입니다.
+`script/build_mpc.sh` 는 저장소의 yaml 은 `false` 로 둔 채, 임시 사본만 `true` 로 바꿔 빌드합니다.
+
+## ② 빌드 결과물은 git 으로 되돌릴 수 없습니다 — 시작 전에 백업하세요
+
+`c_generated_code/` 와 `acados_ocp.json` 에는 절대 경로가 들어 있어서 `.gitignore` 로 제외해
+두었습니다. 빌드가 **실패하면** `script/build_mpc.sh` 가 기존 `.so` 를 지켜 주지만, 부호 오류처럼
+**틀린 식이 컴파일에는 성공하면** 정상 `.so` 가 그대로 덮어써집니다. 그래서 실습을 시작하기 전에
+한 번 백업해 두는 것이 좋습니다.
+
+```bash
+cp -r src/lib/trajectory_refinement/refinementMPC/c_generated_code /tmp/c_generated_code.golden
+# 되돌릴 때
+rm -rf src/lib/trajectory_refinement/refinementMPC/c_generated_code
+cp -r /tmp/c_generated_code.golden src/lib/trajectory_refinement/refinementMPC/c_generated_code
+```
+
+코드를 되돌리는 것은 위의 `refinement_mpc_solver_answer.py` 복사로 하고, `.so` 백업은 그와 별개로
+**빌드가 깨졌을 때 곧바로 주행 가능한 상태로 돌아가는** 용도입니다.
+
+## ③ 노트북은 고친 `.py` 를 자동으로 다시 읽지 않습니다
+
+이미 `import` 한 커널은 `refinement_mpc_solver.py` 를 고쳐도 예전 내용을 그대로 씁니다.
+`script/build_mpc.sh` 는 별도 프로세스라 상관없지만, 노트북에서 `RefinementMPC()` 를 다시 만들
+때는 **커널을 재시작**해야 고친 내용이 들어갑니다.
+
+## 빈칸 위치
+
+| # | 절 | 대상 | 배우는 것 |
+|---|---|---|---|
+| 1-① | §5 | `CreateModel` 의 `f_expl` | 운동학 자전거 모델. `ax`·`delta` 를 상태에 둔 이유 |
+| 1-② | §5 | comfort 보조식 (`ay`, `yawrate`, `yaw_accel`) | nuPlan 채점 지표를 상태의 함수로 유도하기 |
+| 1-③ | §5 | `SetupCostExpressions` 의 커널 | 포화 비용 `(tanh(a·e²+b)+1)/2` 와 이차 비용의 차이 |
+| 1-④ | §5 | stage / terminal cost 조립 | 가중치 배분, `Qe_*` 가 0 인 것의 의미 |
+| 2-⑤ | §6 | `SetupConstraints` 의 상자 제약 | hard box 제약, `idxsbx`/`idxsbu` 로 일부만 soft 화 |
+| 2-⑥ | §6 | `CreateAgentCollisionConstraints` | 왜 거리제곱이 아니라 `sqrt` 인가, 왜 `+eps²` 인가 |
+| 2-⑦ | §6 | 차선 경계 제약 | 경계가 "선"이 아니라 상한값 4 개로 들어오는 이유 |
+| 2-⑧ | §6 | `SetupNonlinearConstraints` 의 `lh`/`uh` 조립 | 단측 제약, 그리고 전부 soft 로 두는 이유 |
+
+빈칸을 채우지 않은 상태에서도 **빌드와 주행은 됩니다.** 대신 궤적이 눈에 띄게 나빠지므로, 채우기
+전과 후를 §7·§8 에서 비교해 볼 수 있습니다.
+
+`SetupSolverOptions` 는 빈칸이 아닙니다. 원본 주석에 `qp_solver_iter_max` 를 30 → 50 → 100 으로
+조정한 근거가 수치와 함께 남아 있으니, 값을 바꿔 가며 수렴 status · 반복 횟수 · solve 시간 · 궤적
+품질을 비교하는 실험으로 다뤄 보세요.
