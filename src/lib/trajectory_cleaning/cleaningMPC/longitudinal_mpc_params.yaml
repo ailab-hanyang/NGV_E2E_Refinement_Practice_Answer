@@ -1,0 +1,23 @@
+# ============== Acados Options ============== #
+b_acados_generation: false   # true: generate acados json and c code (script/build_cleaning_mpc.sh 가 잠시 true 로 바꿔 빌드한다)
+                            # false: load from existing json
+
+# ============== Time Horizon ============== #
+T: 80       # Time horizon steps
+dt: 0.1     # Time step duration [s]
+
+# ============== Constraints ============== #
+max_acceleration: 1.8          # [m/s^2] Max longitudinal acceleration (Stage 1 hard bound)
+min_acceleration: -3.2         # [m/s^2] Min longitudinal deceleration (Stage 1 hard bound)
+max_jerk: 2.0                  # [m/s^3] Max longitudinal jerk (Stage 1 hard bound)
+speed_limit_margin: 0.1         # [m/s] Buffer below speed limit for v_ref clamping (m_v)
+clamping_braking_ratio: 0.7    # [0-1] Braking intensity for v_ref_clamped (1.0=max braking, lower=smoother)
+
+# ============== Cost Weights ============== #
+Q_v: 50.0                 # Velocity reference tracking weight (increased for tight v_ref_clamped tracking)
+R_jerk: 5.0               # Jerk cost weight (smoothness)
+
+# ============== Solver Options ============== #
+nlp_solver_max_iter: 1    # SQP 1 iter = exact solution for convex QP (avoids degenerate 2nd QP)
+qp_solver_iter_max: 100  # Max QP solver iterations per SQP step
+tol: 1.0e-4              # Solver tolerance

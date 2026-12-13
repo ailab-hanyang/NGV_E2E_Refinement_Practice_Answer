@@ -14,7 +14,7 @@ if [ -z "${ACADOS_SOURCE_DIR:-}" ]; then
     exit 1
 fi
 
-MPC_DIR="${PWD}/src/lib/Trajectory_refinement/refinementMPC"
+MPC_DIR="${PWD}/src/lib/trajectory_refinement/refinementMPC"
 SO="${MPC_DIR}/c_generated_code/libacados_ocp_solver_kinematic_model.so"
 
 echo "=================================================="
@@ -47,7 +47,7 @@ echo ""
 echo "--- 코드 생성 + 컴파일 ---"
 python - "$TMP_YAML" <<'PY'
 import sys, time
-from Trajectory_refinement.refinementMPC.refinement_mpc_solver import RefinementMPC
+from trajectory_refinement.refinementMPC.refinement_mpc_solver import RefinementMPC
 
 t0 = time.time()
 mpc = RefinementMPC(yaml_path=sys.argv[1])   # __init__ 안에서 codegen + build 수행

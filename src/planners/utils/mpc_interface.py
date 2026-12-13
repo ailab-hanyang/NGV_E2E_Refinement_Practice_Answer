@@ -1,6 +1,6 @@
 """MPC refinement 전처리 + solve 를 한 곳에 모은 어댑터.
 
-Trajectory_refinement 와 acados 를 import 하는 유일한 파일이다.
+trajectory_refinement 와 acados 를 import 하는 유일한 파일이다.
 RefinementPlanner 는 이 모듈을 지연 import 하므로, acados 가 없는 환경에서는
 이 파일만 로드에 실패하고 나머지 실습(ML 추론 · 채점 · 시각화)은 그대로 돌아간다.
 
@@ -40,7 +40,7 @@ _SO_NAME = "libacados_ocp_solver_kinematic_model.so"
 #: src/planners/utils/mpc_interface.py → parents[3] 이 저장소 루트다.
 _SO_PATH = (
     Path(__file__).resolve().parents[3]
-    / "src" / "lib" / "Trajectory_refinement" / "refinementMPC" / "c_generated_code" / _SO_NAME
+    / "src" / "lib" / "trajectory_refinement" / "refinementMPC" / "c_generated_code" / _SO_NAME
 )
 
 
@@ -66,7 +66,7 @@ class RefinementMpcInterface:
                 f"먼저 실행하세요: bash script/build_mpc.sh"
             )
 
-        from Trajectory_refinement.pluto.interface.interface_pluto import (
+        from trajectory_refinement.pluto.interface.interface_pluto import (
             ConvertPrevSolutionToCurrentTrajectory,
             FindNearestAgentsInfo,
             FindNearestPedestriansInfo,
@@ -74,7 +74,7 @@ class RefinementMpcInterface:
             GetLeftRightBoundaryPointsUsingSpace,
             TrajectoryVelocityInfoGeneratorTorch,
         )
-        from Trajectory_refinement.refinementMPC.refinement_mpc_solver import RefinementMPC
+        from trajectory_refinement.refinementMPC.refinement_mpc_solver import RefinementMPC
 
         self._add_velocity = TrajectoryVelocityInfoGeneratorTorch
         self._nearest_agents = FindNearestAgentsInfo

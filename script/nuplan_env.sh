@@ -8,13 +8,13 @@ export NUPLAN_EXP_ROOT="${CUR_DIR}/data"
 # 모델 경로는 DATA_ROOT 를 외부 데이터셋으로 덮어써도 따라가면 안 되므로 별도 변수.
 export PRACTICE_MODEL_ROOT="${CUR_DIR}/data/model"
 
-# src/lib 의 nuplan devkit 과 Trajectory_refinement 는 최상위 패키지로(import nuplan),
+# src/lib 의 nuplan devkit · trajectory_refinement · trajectory_cleaning 은 최상위 패키지로(import nuplan),
 # 실습 코드는 저장소 루트 기준으로(import src...) 찾게 한다.
 export PYTHONPATH="${CUR_DIR}/src/lib:${CUR_DIR}:${PYTHONPATH:-}"
 export HYDRA_FULL_ERROR=1
 
 # acados 는 실습 3 의 MPC 에만 필요하다. 없으면 planner 가 ML-only 로 강등된다.
-export ACADOS_ROOT="${ACADOS_ROOT:-${CUR_DIR}/src/lib/Trajectory_refinement/acados}"
+export ACADOS_ROOT="${ACADOS_ROOT:-${CUR_DIR}/src/lib/trajectory_refinement/acados}"
 if [ -f "${ACADOS_ROOT}/lib/libacados.so" ]; then
     export ACADOS_SOURCE_DIR="${ACADOS_ROOT}"
     export LD_LIBRARY_PATH="${ACADOS_ROOT}/lib:${LD_LIBRARY_PATH:-}"

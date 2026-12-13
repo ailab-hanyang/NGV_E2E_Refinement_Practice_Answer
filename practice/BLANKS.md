@@ -3,7 +3,7 @@
 > **정답지.** 실습 1·2 각 빈칸의 위치 · 정답 코드 · 해설(배우는 것, 틀리면 나타나는 증상)을 모아 둔다.
 >
 > 실습 3 의 빈칸은 노트북이 아니라 MPC 소스(`refinement_mpc_solver.py`)에 있다. 정답은
-> `src/lib/Trajectory_refinement/refinementMPC/refinement_mpc_solver_answer.py`, 빈칸별 해설과 정답 코드는
+> `src/lib/trajectory_refinement/refinementMPC/refinement_mpc_solver_answer.py`, 빈칸별 해설과 정답 코드는
 > `practice3_ml_planner_refinement_ans.ipynb` §5·§6 에 있다.
 >
 > 손으로 관리하는 문서다. 빈칸을 바꾸면 빈칸본 · `_ans` 노트북 · 이 문서를 함께 고친다.

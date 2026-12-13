@@ -1,0 +1,22 @@
+_target_: nuplan.planning.scenario_builder.scenario_filter.ScenarioFilter
+_convert_: 'all'
+
+# 실습 4 — data/db/test 의 로그 전체에서 샘플을 무작위로 뽑는다. "문제가 데이터에 얼마나 흔한가"를 본다.
+# 노트북은 load_samples() 로 읽는다: 같은 시각의 중복 장면을 솎은 뒤 seed 를 고정해 뽑으므로
+# 몇 번을 돌려도 같은 샘플이 나온다(nuPlan 의 shuffle 은 seed 가 없고 unknown 타입부터 버린다).
+scenario_types: null
+scenario_tokens: null
+log_names: null            # null = data/db/test 의 로그 전부
+map_names: null
+
+num_scenarios_per_type: null
+limit_total_scenarios: 300 # 뽑을 샘플 수. 늘리면 통계가 매끈해지지만 §2 가 그만큼 오래 걸린다
+timestamp_threshold_s: 2.0 # 샘플 간격 [s] — 학습 샘플은 시나리오 첫 프레임에서 만들어지므로 샘플 하나 = 시나리오 하나
+ego_displacement_minimum_m: null
+ego_start_speed_threshold: null
+ego_stop_speed_threshold: null
+speed_noise_tolerance: null
+
+expand_scenarios: false
+remove_invalid_goals: true
+shuffle: true              # true = 무작위(seed 고정), false = 시간순으로 고르게

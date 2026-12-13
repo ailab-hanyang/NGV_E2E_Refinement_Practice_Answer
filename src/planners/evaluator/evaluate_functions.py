@@ -75,20 +75,14 @@ OPEN_LOOP_MAX_MISS_RATE = 0.3                 # max_miss_rate_threshold
 # check_* — 위반 여부 (bool) + per-step 신호
 # -----------------------------------------------------------------------------
 
-def check_speed_limit_violation(
-    scenario: AbstractScenario,
-    ego_states: List
-) -> Tuple[bool, Optional[float], List[bool]]:
+def get_speed_limits(map_api, ego_states: List) -> np.ndarray:
     """
-    Check speed limit violation.
-    :param scenario: AbstractScenario instance
+    Speed limit [m/s] at each ego state's rear axle.
+    The highest limit among the lanes and lane connectors containing the rear axle; NaN when none is annotated.
+    :param map_api: AbstractMap
     :param ego_states: List of EgoState objects
-    :return: (is_violated, first_violation_time, violation_per_step)
+    :return: (len(ego_states),) array
     """
-    map_api = scenario.map_api
-    speeds = np.array([state.dynamic_car_state.speed for state in ego_states])
-
-    # Calculate speed limits
     speed_limits = []
     for ego_state in ego_states:
         speed_limit = None
@@ -113,7 +107,21 @@ def check_speed_limit_violation(
         except Exception:
             speed_limits.append(np.nan)
 
-    speed_limits = np.array(speed_limits)
+    return np.array(speed_limits, dtype=np.float64)
+
+
+def check_speed_limit_violation(
+    scenario: AbstractScenario,
+    ego_states: List
+) -> Tuple[bool, Optional[float], List[bool]]:
+    """
+    Check speed limit violation.
+    :param scenario: AbstractScenario instance
+    :param ego_states: List of EgoState objects
+    :return: (is_violated, first_violation_time, violation_per_step)
+    """
+    speeds = np.array([state.dynamic_car_state.speed for state in ego_states])
+    speed_limits = get_speed_limits(scenario.map_api, ego_states)
 
     # Check violations
     is_violated = False

@@ -21,6 +21,8 @@ ML planner 는 사람이 운전한 주행 로그를 흉내 내도록 학습됩�
    봅니다. — 실습 1·2
 2. Closed-loop 주행에서 ML 궤적에 후처리가 왜 필요한지 확인하고, 필터와 MPC 로 직접 구현해
    봅니다. — 실습 3
+3. 주행 로그로 만든 자율주행 학습 데이터의 라벨에 숨은 과속 · 승차감 · 신호 인과성 문제를 찾고,
+   cleaning MPC 로 고친 데이터를 만들어 봅니다. — 실습 4
 
 ## 실습 흐름
 
@@ -33,10 +35,12 @@ ML planner 는 사람이 운전한 주행 로그를 흉내 내도록 학습됩�
 | 1 | [nuPlan 프레임워크](practice/practice1_nuplan_framework.ipynb) | 시나리오가 어디서 오고, 자차가 어떻게 움직이며, 무엇을 바꿔 끼울 수 있는지 살펴봅니다 |
 | 2 | [ML planner 평가](practice/practice2_ml_planner_evaluation.ipynb) | PLUTO 와 Diffusion Planner 를 붙여 Open-loop · Closed-loop 로 평가하고, 영상과 지표로 결과를 읽습니다 |
 | 3 | [ML 궤적 후처리](practice/practice3_ml_planner_refinement.ipynb) | 평활화 필터와 MPC 로 ML 궤적을 다듬습니다. MPC 코드는 빈칸을 직접 채워 완성하고, 후처리 전후를 비교합니다 |
+| 4 | [데이터 클리닝](practice/practice4_data_cleaning.ipynb) | 로그 기반 자율주행 데이터의 라벨에 숨은 문제(과속 · 승차감 · 신호 인과성)를 찾고, SpeedMPC 와 SmoothingMPC 의 전처리 · 최적화 · 후처리를 코드로 따라가며 고친 뒤 원본과 분포를 비교합니다 |
 
 실습마다 필요한 환경이 조금씩 다릅니다. 실습 1 은 규칙 기반 planner 만 쓰므로 GPU 와 acados
 없이도 돌아갑니다. 실습 2 부터는 모델 추론에 GPU 를 쓰고, acados 는 MPC 가 처음 등장하는 실습 3
-에서야 필요합니다.
+에서야 필요합니다. 실습 4 는 같은 acados 로 cleaning MPC 를 따로 빌드합니다
+(`bash script/build_cleaning_mpc.sh`, 노트북 §0 이 없으면 알아서 실행합니다).
 
 ## 정답은 어디에 있나요
 
@@ -48,7 +52,7 @@ ML planner 는 사람이 운전한 주행 로그를 흉내 내도록 학습됩�
 | 0 | 빈칸 없음 | [`practice0_ans.ipynb`](practice/practice0_ans.ipynb) | — |
 | 1 | 노트북 코드 셀 | [`practice1_ans.ipynb`](practice/practice1_ans.ipynb) | [`BLANKS.md`](practice/BLANKS.md) |
 | 2 | 노트북 코드 셀 | [`practice2_ml_planner_evaluation_ans.ipynb`](practice/practice2_ml_planner_evaluation_ans.ipynb) | [`BLANKS.md`](practice/BLANKS.md) |
-| 3 | [`refinement_mpc_solver.py`](src/lib/Trajectory_refinement/refinementMPC/refinement_mpc_solver.py) | [`refinement_mpc_solver_answer.py`](src/lib/Trajectory_refinement/refinementMPC/refinement_mpc_solver_answer.py) | [`practice3_ml_planner_refinement_ans.ipynb`](practice/practice3_ml_planner_refinement_ans.ipynb) §5·§6 |
+| 3 | [`refinement_mpc_solver.py`](src/lib/trajectory_refinement/refinementMPC/refinement_mpc_solver.py) | [`refinement_mpc_solver_answer.py`](src/lib/trajectory_refinement/refinementMPC/refinement_mpc_solver_answer.py) | [`practice3_ml_planner_refinement_ans.ipynb`](practice/practice3_ml_planner_refinement_ans.ipynb) §5·§6 |
 
 실습 3 은 소스 파일을 직접 고치는 방식이라 주의할 점이 있습니다. 아래
 [실습 3 빈칸을 채울 때 주의할 점](#실습-3-빈칸을-채울-때-주의할-점) 을 먼저 읽어 주세요.
@@ -109,16 +113,16 @@ python -m ipykernel install --user --name e2e_refinement --display-name "E2E Ref
 ## 실습 3 빈칸을 채울 때 주의할 점
 
 실습 3 의 §5·§6 에서는
-[`refinement_mpc_solver.py`](src/lib/Trajectory_refinement/refinementMPC/refinement_mpc_solver.py) 의
+[`refinement_mpc_solver.py`](src/lib/trajectory_refinement/refinementMPC/refinement_mpc_solver.py) 의
 **원본 파일을 직접 고쳐서** MPC 를 완성합니다. 이 파일에는 `# TODO` 로 비워 둔 빈칸이 8 곳 있고,
 정답은 같은 폴더의
-[`refinement_mpc_solver_answer.py`](src/lib/Trajectory_refinement/refinementMPC/refinement_mpc_solver_answer.py)
+[`refinement_mpc_solver_answer.py`](src/lib/trajectory_refinement/refinementMPC/refinement_mpc_solver_answer.py)
 에 그대로 들어 있습니다. 정답 파일은 어디에서도 import 하지 않으므로 실행에는 영향을 주지 않습니다.
 
 막혔을 때는 정답과 비교해 보고, 처음부터 다시 하고 싶으면 정답으로 되돌리면 됩니다.
 
 ```bash
-cd src/lib/Trajectory_refinement/refinementMPC
+cd src/lib/trajectory_refinement/refinementMPC
 
 diff -u refinement_mpc_solver.py refinement_mpc_solver_answer.py   # 막혔을 때 정답과 비교
 cp refinement_mpc_solver_answer.py refinement_mpc_solver.py        # 정답으로 되돌리기
@@ -159,10 +163,10 @@ yaml 의 `b_acados_generation` 을 직접 `true` 로 바꾸면 안 됩니다. �
 한 번 백업해 두는 것이 좋습니다.
 
 ```bash
-cp -r src/lib/Trajectory_refinement/refinementMPC/c_generated_code /tmp/c_generated_code.golden
+cp -r src/lib/trajectory_refinement/refinementMPC/c_generated_code /tmp/c_generated_code.golden
 # 되돌릴 때
-rm -rf src/lib/Trajectory_refinement/refinementMPC/c_generated_code
-cp -r /tmp/c_generated_code.golden src/lib/Trajectory_refinement/refinementMPC/c_generated_code
+rm -rf src/lib/trajectory_refinement/refinementMPC/c_generated_code
+cp -r /tmp/c_generated_code.golden src/lib/trajectory_refinement/refinementMPC/c_generated_code
 ```
 
 코드를 되돌리는 것은 위의 `refinement_mpc_solver_answer.py` 복사로 하고, `.so` 백업은 그와 별개로
@@ -208,7 +212,10 @@ src/                    실습용 planner · 모델 · 평가 코드
   planners/utils/mpc_interface.py   MPC 솔버를 부르는 부분
   models/                           PLUTO · Diffusion Planner 모델
   feature_builders/                 모델 입력 생성과 화면 렌더링
-  lib/Trajectory_refinement/        MPC 솔버와 그 정답 파일 (acados 도 실습 0 에서 이 아래에 설치됩니다)
+  lib/trajectory_refinement/        실습 3 의 refinement MPC 솔버와 그 정답 파일 (acados 도 실습 0 에서 이 아래에 설치됩니다)
+  lib/trajectory_cleaning/          실습 4 의 데이터 cleaning — 학습 데이터 라벨을 고친다 (acados 는 위의 것을 함께 씁니다)
+    label_cleaning.py               라벨 검사 · 신호 인과성 · cleaning MPC 연결
+    cleaningMPC/                    cleaning MPC (SpeedMPC · SmoothingMPC)
   lib/nuplan/                       nuPlan devkit (저장소에 함께 들어 있습니다)
 script/                 환경 구성 · 빌드 · 실행 스크립트
 data/                   주행 로그 · 지도 · 모델 · 실행 결과 (Google Drive 에서 받습니다)
