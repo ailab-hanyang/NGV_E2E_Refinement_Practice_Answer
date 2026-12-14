@@ -1,5 +1,5 @@
 # 실습 패키지 목록. practice0 노트북 4단계 또는 script/setup_env.sh 가 설치한다.
---extra-index-url https://download.pytorch.org/whl/cu118
+--extra-index-url https://download.pytorch.org/whl/cu128
 
 # nuplan requirements
 aioboto3
@@ -11,12 +11,11 @@ casadi  # Used for optimization solving
 control==0.9.1  # Used for LQR controller synthesis
 coverage  # Used in computing code coverage
 docker  # To run remote submissions
-Fiona  # Used in GpkgMapsDB.py
 geopandas>=0.12.1  # Used to read maps
-grpcio==1.43.0  # Used for communication with submission container
-grpcio-tools==1.43.0  # Used for communication with submission container
+grpcio==1.48.0  # Used for communication with submission container
+grpcio-tools==1.48.0  # Used for communication with submission container
 guppy3==3.1.2
-hydra-core==1.1.0rc1  # Used for configs
+hydra-core==1.3.2  # Used for configs
 hypothesis
 joblib
 jupyter  # Used to show the notebook
@@ -25,8 +24,8 @@ matplotlib  # Used for rendering
 mock
 moto
 nest_asyncio  # Used to nest event loops when running nuBoard/jupyter
-numpy==1.23.4
-opencv-python<=4.5.1.48  # Used widely
+numpy==1.26.4
+opencv-python==4.8.1.78  # Used widely
 pandas    # Used widely
 Pillow    # Used widely to render images
 pre-commit  # Used in pre-commit hooks
@@ -44,7 +43,7 @@ rtree # Used in occupancy maps
 s3fs # Used by pandas to read from/write to s3
 scipy  # Used widely
 selenium # Used in bokeh export png
-setuptools==59.5.0  # Used in setup.py, pinned to not break pytorch
+setuptools==67.0.0  # Used in setup.py, pinned to not break pytorch
 Shapely>=2.0.0  # Used widely
 SQLAlchemy==1.4.27  # older versions don't work with some table definitions
 sympy  # Use for symbolic algebra
@@ -56,10 +55,9 @@ typer # Used for cli
 ujson  # Used in serialiation_callback.py
 urllib3  # Used in s3_store.py
 
-# torch — +cu118 을 빼면 PyPI 의 cu117 빌드가 잡혀 natten 과 CUDA 버전이 어긋난다.
-torch==2.0.1+cu118
-torchvision==0.15.2+cu118
-pytorch-lightning==2.0.1
+torch==2.10.0+cu128
+torchvision==0.25.0+cu128
+pytorch-lightning==2.4.0
 torchmetrics==0.10.2  # PL 2.x 는 상한이 없어 최신을 끌어오므로 고정
 
 # 모델 / feature builder / 렌더링
@@ -68,5 +66,3 @@ einops          # src/models/diffusion_planner
 numba           # src/feature_builders/common.py
 imageio         # mp4 저장
 imageio-ffmpeg  # imageio 의 mp4 인코더
-
-# natten 은 전용 인덱스가 필요해 practice0 노트북 5단계 / setup_env.sh 가 따로 설치한다.

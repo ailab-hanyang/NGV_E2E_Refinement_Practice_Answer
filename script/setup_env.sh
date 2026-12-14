@@ -4,7 +4,7 @@
 #   bash script/setup_env.sh
 #   ENV_NAME=my_env bash script/setup_env.sh
 #
-# conda 환경 → 파이썬 패키지 → natten → acados → MPC 솔버 순서로 진행한다.
+# conda 환경 → 파이썬 패키지 → acados → MPC 솔버 순서로 진행한다.
 # 데이터(data/db, data/maps, data/model)는 별도로 넣어야 한다.
 # 단계별로 확인하며 진행하려면 practice/practice0_environment_setting.ipynb 를 쓴다.
 set -euo pipefail
@@ -29,22 +29,18 @@ fi
 source "$(conda info --base)/etc/profile.d/conda.sh"
 
 # 1) conda 환경.
-#    `python==3.9` 로 쓰면 3.9.0 이 잡히는데, 3.9.0 의 typing 버그(PEP 585 제네릭 해시)로
-#    aiohttp import 가 깨져 시뮬이 시작조차 못 한다. 반드시 `=` 하나로 최신 3.9.x 를 받는다.
 if conda env list | awk '{print $1}' | grep -qx "${ENV_NAME}"; then
     echo "=== conda 환경 '${ENV_NAME}' 재사용 ==="
 else
     echo "=== conda 환경 '${ENV_NAME}' 생성 ==="
-    conda create -n "${ENV_NAME}" -c conda-forge --override-channels python=3.9.23 pip=24.0 -y
+    conda create -n "${ENV_NAME}" -c conda-forge --override-channels python=3.10.20 pip=24.0 -y
 fi
 conda activate "${ENV_NAME}"
 echo "python : $(python -V 2>&1)  ($(which python))"
 
-# 2) 파이썬 패키지. natten 은 전용 인덱스에서 받으며 torch 설치 후여야 한다.
+# 2) 파이썬 패키지.
 echo "=== requirements.txt 설치 ==="
 pip install -r ./requirements.txt
-echo "=== natten 설치 ==="
-pip install natten==0.14.6+torch200cu118 -f https://whl.natten.org/old
 
 # 3) acados + MPC 솔버. 실패해도 ML-only 로는 돌아가므로 죽이지 않는다.
 echo "=== acados 설치 ==="
@@ -61,7 +57,7 @@ echo ""
 echo "=== 설치 확인 ==="
 python - <<'PY'
 import importlib
-mods = ["torch", "torchvision", "pytorch_lightning", "torchmetrics", "timm", "natten",
+mods = ["torch", "torchvision", "pytorch_lightning", "torchmetrics", "timm",
         "numba", "imageio", "imageio_ffmpeg", "cv2", "hydra", "ray", "shapely",
         "geopandas", "casadi", "numpy", "pandas"]
 bad = []

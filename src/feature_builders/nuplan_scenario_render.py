@@ -347,10 +347,7 @@ class NuplanScenarioRender:
 
         if return_img:
             fig.canvas.draw()
-            width, height = fig.get_size_inches() * fig.get_dpi()
-            img = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8).reshape(
-                int(height), int(width), 3
-            )
+            img = np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()
             plt.close(fig)
             return img
         else:
@@ -501,10 +498,7 @@ class NuplanScenarioRender:
 
         if return_img:
             fig.canvas.draw()
-            width, height = fig.get_size_inches() * fig.get_dpi()
-            img = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8).reshape(
-                int(height), int(width), 3
-            )
+            img = np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()
             plt.close(fig)
             return img
         else:

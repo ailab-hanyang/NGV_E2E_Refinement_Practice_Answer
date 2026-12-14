@@ -65,7 +65,7 @@ chmod +x script/*
 
 ```bash
 sudo apt install -y fonts-nanum
-conda create -y -n e2e_refinement -c conda-forge --override-channels python=3.9.23 pip==24.0
+conda create -y -n e2e_refinement -c conda-forge --override-channels python=3.10.20 pip==24.0
 conda activate e2e_refinement
 conda install -y -c conda-forge --override-channels jupyterlab ipykernel
 python -m ipykernel install --user --name e2e_refinement --display-name "E2E Refinement"
