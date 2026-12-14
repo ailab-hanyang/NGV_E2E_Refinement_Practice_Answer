@@ -20,23 +20,17 @@ echo "| install : ${ACADOS_ROOT}"
 echo "| version : ${ACADOS_VERSION}   jobs: ${JOBS}"
 echo "=================================================="
 
-# 1) 빌드 도구 — 이미 있으면 sudo 를 요구하지 않는다.
+# 1) 빌드 도구 — apt 패키지는 README 「준비 1」 에서 설치한다. 이 스크립트는 sudo 를 쓰지 않는다.
 missing=""
 for c in cmake git make gcc; do
     command -v "$c" >/dev/null 2>&1 || missing="${missing} ${c}"
 done
 if [ -n "${missing}" ]; then
-    echo "=== 사전 패키지 설치 (sudo 필요):${missing} ==="
-    if command -v sudo >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
-        sudo apt-get update
-        sudo apt-get install -y build-essential cmake git pkg-config libblas-dev liblapack-dev
-    else
-        echo "❌ sudo/apt-get 이 없습니다 —${missing} 를 직접 설치한 뒤 다시 실행하세요."
-        exit 1
-    fi
-else
-    echo "[1/5] 빌드 도구 확인 완료"
+    echo "❌ 빌드 도구가 없습니다:${missing}"
+    echo "   README 「준비 1」 의 apt 설치 명령을 실행한 뒤 다시 실행하세요."
+    exit 1
 fi
+echo "[1/5] 빌드 도구 확인 완료"
 
 # 2) 소스 — blasfeo/hpipm/qpOASES 가 서브모듈이라 --recursive 가 빠지면 링크 단계에서 터진다.
 if [ ! -d "${ACADOS_ROOT}/.git" ]; then

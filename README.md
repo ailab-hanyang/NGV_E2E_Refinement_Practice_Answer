@@ -28,11 +28,13 @@ ML planner 는 사람이 운전한 주행 로그를 흉내 내도록 학습됩�
 
 ### 준비 1. conda 설치
 
-실습 환경을 담을 conda 를 Miniforge 로 설치합니다. 먼저 git, curl, unzip 이 없다면 설치합니다.
+실습 환경을 담을 conda 를 Miniforge 로 설치합니다. 먼저 필요한 시스템 패키지를 설치합니다. git, curl,
+unzip 은 저장소와 데이터를 받는 데 쓰고, 나머지는 실습 0 에서 MPC 솔버(acados)를 소스로 빌드하는 데
+씁니다. 실습의 설치 스크립트는 sudo 를 쓰지 않으므로, sudo 가 필요한 설치는 여기서 미리 해 둡니다.
 
 ```bash
 sudo apt update
-sudo apt install -y git curl unzip
+sudo apt install -y git curl unzip build-essential cmake pkg-config libblas-dev liblapack-dev
 ```
 
 이미 `conda` 가 있다면 아래는 건너뛰세요. 마지막 줄이 셸을 다시 열어 주므로, 이후부터 `conda` 명령을
