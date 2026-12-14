@@ -623,7 +623,7 @@ class RefinementPlanner(AbstractPlanner):
         한 행에 ml_ · sm_ · rf_ 접두사로 세 후보 궤적의 지표를 나란히 적는다. 이 값은
         현재 iteration에서 아직 실행되지 않은 미래 계획의 평가다. 반면 step_ ·
         cumulative_ 접두사는 simulator에서 실제 실행된 ego history의 순간/누적 평가다.
-        Chapter 10의 실시간 지표 timeline은 반드시 뒤의 두 접두사를 사용한다.
+        실습 2 7.2절의 실시간 지표 timeline은 반드시 뒤의 두 접두사를 사용한다.
 
         열 구성은 **항상 세 후보 모두** 를 담는다. 필터나 MPC 가 꺼져 있으면 그쪽 칸이
         빈 값이 될 뿐이다. 런마다 열이 달라지면 여러 런의 CSV 를 이어 붙일 수 없다.

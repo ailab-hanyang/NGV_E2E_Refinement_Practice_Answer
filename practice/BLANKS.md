@@ -30,13 +30,13 @@
 | `practice1` | 23 | 빈칸 ① — 추종 오차의 분해 | `decompose_error` | 2 | 2 | `check_decompose_error` | 오차를 진행 방향 기준 종·횡으로 회전 분해 |
 | `practice1` | 54 | 빈칸 ② — Open-loop 최종 점수 | `open_loop_score` | 6 | 10 | `check_open_loop_score` | 임계 정규화 · 가중평균 · miss_rate 게이트 곱 |
 | `practice2` | 15 | 3.5 [빈칸] 모델 출력을 전역 좌표로 변환 | `local_to_global` | 2 | 2 | `check_local_to_global` | ego-local → global 회전·평행이동, heading 되감기 |
-| `practice2` | 68 | 7.1 [빈칸] 진행률 | `progress_score` | 2 | 3 | `check_progress_score` | 하한 τ 로 0 나눗셈 방지, 1 에서 자르기, 경로 반대 방향으로 τ 넘게 이동하면 0 점 |
-| `practice2` | 70 | 7.2 [빈칸] 제한속도 준수 | `speed_limit_score` | 2 | 2 | `check_speed_limit_score` | 초과 속도의 크기 × 시간으로 감점 |
-| `practice2` | 76 | 8.2 [빈칸] 주행 가능 영역 판정 | `drivable_area_logic` | 3 | 3 | 셀 끝 검증 | 모서리 판정과 한 번 위반하면 끝까지 0 인 누적 판정 |
-| `practice2` | 80 | 8.3 [빈칸] TTC 기본 공식 | `ttc_1d`, `ttc_gate` | 3 | 4 | 셀 끝 검증 | 고전 TTC 와 0.95 s 엄격 부등호 판정 |
-| `practice2` | 82 | 8.4 [빈칸] nuPlan의 TTC 계산 | `nuplan_ttc_at_timestamp` | 2 | 2 | 셀 끝에서 nuPlan 원본 함수와 비교 | 상자를 0.1 s 씩 옮겨 첫 겹침 찾기 |
-| `practice2` | 89 | 9.2 [빈칸] 누적 점수 계산 | `realtime_metric_score` | 2 | 2 | `check_closed_loop_score` | 곱셈 지표(gate) × 가중 지표 가중평균 |
-| `practice2` | 97 | 9.5 [빈칸] 우리만의 기준: 계획 일관성 | `plan_consistency_error`, `plan_consistency_score` | 2 | 2 | 셀 끝 검증 | nuPlan 지표에 없는 기준을 직접 정의 |
+| `practice2` | 80 | 9.1 [빈칸] 진행률 | `progress_score` | 2 | 3 | `check_progress_score` | 하한 τ 로 0 나눗셈 방지, 1 에서 자르기, 경로 반대 방향으로 τ 넘게 이동하면 0 점 |
+| `practice2` | 82 | 9.2 [빈칸] 제한속도 준수 | `speed_limit_score` | 2 | 2 | `check_speed_limit_score` | 초과 속도의 크기 × 시간으로 감점 |
+| `practice2` | 88 | 10.2 [빈칸] 주행 가능 영역 판정 | `drivable_area_logic` | 3 | 3 | 셀 끝 검증 | 모서리 판정과 한 번 위반하면 끝까지 0 인 누적 판정 |
+| `practice2` | 92 | 10.3 [빈칸] TTC 기본 공식 | `ttc_1d`, `ttc_gate` | 3 | 4 | 셀 끝 검증 | 고전 TTC 와 0.95 s 엄격 부등호 판정 |
+| `practice2` | 94 | 10.4 [빈칸] nuPlan의 TTC 계산 | `nuplan_ttc_at_timestamp` | 2 | 2 | 셀 끝에서 nuPlan 원본 함수와 비교 | 상자를 0.1 s 씩 옮겨 첫 겹침 찾기 |
+| `practice2` | 101 | 11.2 [빈칸] 누적 점수 계산 | `realtime_metric_score` | 2 | 2 | `check_closed_loop_score` | 곱셈 지표(gate) × 가중 지표 가중평균 |
+| `practice2` | 109 | 11.5 [빈칸] 우리만의 기준: 계획 일관성 | `plan_consistency_error`, `plan_consistency_score` | 2 | 2 | 셀 끝 검증 | nuPlan 지표에 없는 기준을 직접 정의 |
 
 **10묶음 / TODO 26개**
 
@@ -193,7 +193,7 @@ h = np.arctan2(np.sin(local[:, 2] + ego_h), np.cos(local[:, 2] + ego_h))
 
 ## `progress_score()`
 
-- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **68** · §7.1 [빈칸] 진행률
+- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **80** · §9.1 [빈칸] 진행률
 - **채점**: `check_progress_score()`
 - **배우는 것**: τ = 2 m 하한은 자차와 expert 가 둘 다 거의 정지했을 때 0 으로 나누지 않기 위한 값이고, 점수는 1 에서 자릅니다. 경로 반대 방향으로 τ 보다 더 가면 별도로 0 점입니다.
 - **틀리면**: `check_progress_score()` 의 경계 케이스 — −1 m 는 0 점이 아니라 하한이 적용돼 0.02, 둘 다 정지면 1.0, expert 보다 더 가도 1.0 — 에서 걸립니다.
@@ -201,7 +201,7 @@ h = np.arctan2(np.sin(local[:, 2] + ego_h), np.cos(local[:, 2] + ego_h))
 **① 경로 반대 방향으로 threshold보다 더 많이 이동했는지 판정합니다. 결과: bool 조건식**
 
 > 사용할 값: ego_progress, threshold  
-> 7.1절: p_ego < -τ 이면 0점입니다. 전진은 양수, 반대 방향 이동은 음수입니다.  
+> 9.1절: p_ego < -τ 이면 0점입니다. 전진은 양수, 반대 방향 이동은 음수입니다.  
 
 ```python
 if ego_progress < -threshold:
@@ -211,7 +211,7 @@ if ego_progress < -threshold:
 **② 진행률 점수를 계산합니다. 결과: 0~1 사이 float**
 
 > 사용할 값: ego_progress, expert_progress, threshold  
-> 수식(7.1절): min(1, max(p_ego, τ) / max(p_expert, τ))  — 파이썬 내장 min, max를 씁니다.  
+> 수식(9.1절): min(1, max(p_ego, τ) / max(p_expert, τ))  — 파이썬 내장 min, max를 씁니다.  
 
 ```python
 ratio = min(1.0, max(ego_progress, threshold) / max(expert_progress, threshold))
@@ -220,7 +220,7 @@ ratio = min(1.0, max(ego_progress, threshold) / max(expert_progress, threshold))
 
 ## `speed_limit_score()`
 
-- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **70** · §7.2 [빈칸] 제한속도 준수
+- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **82** · §9.2 [빈칸] 제한속도 준수
 - **채점**: `check_speed_limit_score()`
 - **배우는 것**: 제한속도를 **얼마나 크게, 얼마나 오래** 넘었는지(초과 속도 그래프의 면적)만큼 감점합니다. 2.23 m/s 는 제한속도가 아니라 감점의 기준값입니다.
 - **틀리면**: `check_speed_limit_score()` — 15 초 내내 1.115 m/s 초과 → 0.5, 절반 구간만 2.23 m/s 초과 → 0.5, 크게 초과해도 음수가 아니라 0 이어야 합니다.
@@ -228,7 +228,7 @@ ratio = min(1.0, max(ego_progress, threshold) / max(expert_progress, threshold))
 **① 위반 손실 L_speed를 계산합니다. 결과: float**
 
 > 사용할 값: overspeed(스텝별 초과 속도 목록), dt, duration(T), max_overspeed(2.23)  
-> 수식(7.2절): L = Σ v_over·Δt / (2.23·T)  
+> 수식(9.2절): L = Σ v_over·Δt / (2.23·T)  
 > 힌트: Σ v_over → np.sum(overspeed), Δt → dt, 2.23 → max_overspeed, T → duration  
 
 ```python
@@ -237,7 +237,7 @@ violation_loss = float(np.sum(overspeed)) * dt / (max_overspeed * duration)
 
 **② 손실을 점수로 바꿉니다. 결과: 0~1 사이 float**
 
-> 수식(7.2절): max(0, 1 - L)  — L은 위에서 구한 violation_loss입니다.  
+> 수식(9.2절): max(0, 1 - L)  — L은 위에서 구한 violation_loss입니다.  
 > 위반이 없으면 1이고, 손실이 커질수록 0에 가까워집니다. 파이썬 내장 max를 씁니다.  
 
 ```python
@@ -247,7 +247,7 @@ score = max(0.0, 1.0 - violation_loss)
 
 ## `drivable_area_logic()`
 
-- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **76** · §8.2 [빈칸] 주행 가능 영역 판정
+- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **88** · §10.2 [빈칸] 주행 가능 영역 판정
 - **채점**: 셀 끝의 검증 코드(✅/❌ 출력)
 - **배우는 것**: 네 모서리 중 하나라도 영역 밖으로 0.3 m 이상 나가면 위반이고, 한 번 위반하면 영역 안으로 돌아와도 끝까지 0 점입니다(누적 판정).
 - **틀리면**: ② 의 or 누적을 빼면 복귀한 스텝에서 점수가 1 로 돌아옵니다. 셀 끝 검증(세 번째 스텝에 0.35 m 벗어났다가 네 번째 스텝에 복귀 → 0 이어야 함)에서 걸립니다.
@@ -284,7 +284,7 @@ score = 0.0 if far_from_drivable_area else 1.0
 
 ## `ttc_1d()` · `ttc_gate()`
 
-- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **80** · §8.3 [빈칸] TTC 기본 공식
+- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **92** · §10.3 [빈칸] TTC 기본 공식
 - **채점**: 셀 끝의 검증 코드(✅/❌ 출력)
 - **배우는 것**: 차를 점으로 보고 앞차 하나만 고려하는 고전 TTC 입니다. 가까워지지 않으면(v_e − v_a ≤ 0) 무한대이고, 판정은 모든 스텝의 TTC 가 0.95 s 보다 **커야** 통과입니다.
 - **틀리면**: ③ 에 `>=` 를 쓰면 `ttc_gate([0.95, 2.0])` 이 1.0 이 되어 셀 끝 검증에서 걸립니다. ①② 는 20 m · 10 m/s vs 5 m/s → 4 s, 반대 속도 → inf 로 확인합니다.
@@ -292,7 +292,7 @@ score = 0.0 if far_from_drivable_area else 1.0
 **① 두 차량 사이가 가까워지지 않는 조건을 씁니다. 결과: bool 조건식** (`ttc_1d`)
 
 > 사용할 값: closing_speed (= v_e − v_a)  
-> 8.3절 식: v_e − v_a ≤ 0 이면 거리가 줄지 않으므로 TTC는 무한대입니다.  
+> 10.3절 식: v_e − v_a ≤ 0 이면 거리가 줄지 않으므로 TTC는 무한대입니다.  
 
 ```python
 if closing_speed <= 0:
@@ -321,7 +321,7 @@ return float(np.all(values > least_min_ttc))
 
 ## `nuplan_ttc_at_timestamp()`
 
-- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **82** · §8.4 [빈칸] nuPlan의 TTC 계산
+- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **94** · §10.4 [빈칸] nuPlan의 TTC 계산
 - **채점**: 셀 끝에서 nuPlan 원본 함수와 비교
 - **배우는 것**: nuPlan 은 나눗셈 대신 실제 크기의 상자를 0.1 s 씩 앞으로 옮기며 처음 겹치는 시각을 찾습니다. 차에 길이가 있어 중심거리 공식(15 m ÷ 5 m/s = 3 s)보다 이른 2.1 s 에 겹칩니다.
 - **틀리면**: 셀 끝에서 같은 장면을 nuPlan 원본 `_compute_time_to_collision_at_timestamp()` 로 계산해 값이 다르면 ❌ 입니다.
@@ -347,7 +347,7 @@ collision = in_collision(projected_ego_box, projected_track_box)
 
 ## `realtime_metric_score()`
 
-- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **89** · §9.2 [빈칸] 누적 점수 계산
+- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **101** · §11.2 [빈칸] 누적 점수 계산
 - **채점**: `check_closed_loop_score()`
 - **배우는 것**: 곱셈 지표 4개의 곱(gate)이 하나라도 0 이면 최종 점수가 0 입니다. 가중 지표 4개는 5·5·4·2(합 16)로 가중평균합니다.
 - **틀리면**: `check_closed_loop_score()` — progress 0 → 11/16, comfort 0 → 14/16, 충돌 0.5 → 0.5 가 나와야 합니다.
@@ -365,7 +365,7 @@ gate = float(np.prod([values[n] for n in MULTIPLICATIVE_NAMES]))
 **② 가중 지표 4개의 가중평균을 계산합니다. 결과: 0~1 사이 float**
 
 > 사용할 값: values[이름], REALTIME_WEIGHTS (이름 → 가중치 5·5·4·2)  
-> 수식(9.2절): Σ(w·m) / Σw  
+> 수식(11.2절): Σ(w·m) / Σw  
 > 힌트: 분자는 REALTIME_WEIGHTS.items()로 (이름, 가중치)를 꺼내 w * values[이름]을 더합니다(sum).  
 > 분모는 sum(REALTIME_WEIGHTS.values())입니다.  
 
@@ -376,7 +376,7 @@ weighted_average = sum(w * values[n] for n, w in REALTIME_WEIGHTS.items()) / sum
 
 ## `plan_consistency_error()` · `plan_consistency_score()`
 
-- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **97** · §9.5 [빈칸] 우리만의 기준: 계획 일관성
+- **위치**: `practice/practice2_ml_planner_evaluation.ipynb` · 셀 **109** · §11.5 [빈칸] 우리만의 기준: 계획 일관성
 - **채점**: 셀 끝의 검증 코드(✅/❌ 출력)
 - **배우는 것**: nuPlan 8개 지표는 실제로 주행한 결과만 보므로 스텝마다 계획이 크게 바뀌는 문제가 드러나지 않습니다. 직전 · 현재 계획을 **같은 미래 시각끼리** 비교해(N = 30, 앞으로 3 s) 차이가 τ = 1.0 m 를 넘는 스텝을 셉니다.
 - **틀리면**: 셀 끝 검증 — 모든 시각 0.5 m 차이 → 0.500 m, [0.2, 0.5, 1.0, 1.5] 에 τ = 1.0 → 0.750 (1.0 은 일관 스텝이므로 `<=`).
@@ -384,7 +384,7 @@ weighted_average = sum(w * values[n] for n, w in REALTIME_WEIGHTS.items()) / sum
 **① 같은 시각끼리 두 위치의 거리를 구해 평균합니다. 결과: float [m]** (`plan_consistency_error`)
 
 > 사용할 값: prev_xy, cur_xy (둘 다 (N, 2) 배열, 같은 행 = 같은 시각)  
-> 수식(9.5절): mean_j ‖p_prev − p_cur‖  
+> 수식(11.5절): mean_j ‖p_prev − p_cur‖  
 > 힌트: np.linalg.norm(prev_xy - cur_xy, axis=1)은 행마다(시각마다) 거리를 줍니다. 그 평균(.mean())을 구합니다.  
 
 ```python

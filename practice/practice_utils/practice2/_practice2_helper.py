@@ -638,7 +638,7 @@ def load_executed_metric_runs(
     expected_adapters: Mapping[str, str],
     metrics: Optional[Sequence[str]] = None,
 ):
-    """Chapter 10의 executed-history CSV와 official 표를 model·token으로 맞춘다."""
+    """실습 2 7절의 executed-history CSV와 official 표를 model·token으로 맞춘다."""
     import numpy as np
     import pandas as pd
     from omegaconf import OmegaConf
@@ -975,49 +975,22 @@ def video_html(rel_path: str, width: int = 760) -> str:
             f'style="border:1px solid #ccc"></video>')
 
 
-def scenario_video_browser(run_dir: Path, tag: str,
-                           columns: Optional[Sequence[str]] = None,
-                           width: int = 760):
-    """시나리오 목록 + 선택 시 해당 mp4 재생 + 그 시나리오의 세부지표.
+def scenario_video_grid(run_dir: Path, tag: str, width: int = 400):
+    """시나리오마다 mp4 와 점수를 점수 낮은 순서로 늘어놓은 HTML.
 
-    위젯 상태는 노트북을 정적으로 변환하면 사라진다. 표는 별도 셀에서 한 번 더
-    출력하고, 여기서는 영상 확인만 담당한다.
+    위젯 대신 <video> 태그만 쓰므로 커널 없이 저장된 노트북에서도 영상이 보인다.
     """
-    import ipywidgets as widgets
-    from IPython.display import HTML, display
+    from IPython.display import HTML
 
-    scores = per_scenario_scores(run_dir, columns=columns)
     videos = collect_videos(run_dir, tag)
-    status = runner_status(run_dir)
-
-    options = [
-        (f"{r.score:6.3f}  {r.token[:8]}  {r.scenario_type}", r.token)
-        for r in scores.itertuples()
-    ]
-    select = widgets.Select(options=options, rows=min(10, max(3, len(options))),
-                            layout=widgets.Layout(width="330px"))
-    out = widgets.Output()
-
-    def show(token: str) -> None:
-        row = scores[scores["token"] == token].iloc[0]
-        with out:
-            out.clear_output(wait=True)
-            path = videos.get(row["video"])
-            if path is None:
-                print(f"영상이 없습니다: {row['video']}")
-                print("  · 해당 시나리오가 실패했을 수 있습니다 (아래 실행 상태 참조)")
-                print("  · render=false 로 실행되었을 수 있습니다")
-                if len(status):
-                    display(status[status["token"] == token])
-            else:
-                rel = f"{VIDEO_STAGE}/{tag}/{path.name}"
-                display(HTML(video_html(rel, width=width)))
-            display(row.to_frame(name=token))
-
-    select.observe(lambda ch: show(ch["new"]) if ch["name"] == "value" else None,
-                   names="value")
-    show(options[0][1])          # 처음부터 비어 있지 않도록 한 번 그린다
-    return widgets.HBox([select, out])
+    cards = []
+    for r in per_scenario_scores(run_dir).itertuples():
+        path = videos.get(r.video)
+        body = ("<p>영상이 없습니다. 실행 상태를 확인하십시오.</p>" if path is None
+                else video_html(f"{VIDEO_STAGE}/{tag}/{path.name}", width=width))
+        cards.append(f"<div><h4 style='margin:0 0 6px'>{r.score:.3f} · {r.token[:8]} · "
+                     f"{r.scenario_type}</h4>{body}</div>")
+    return HTML("<div style='display:flex;gap:16px;flex-wrap:wrap'>" + "".join(cards) + "</div>")
 
 
 # ---------------------------------------------------------------------------
