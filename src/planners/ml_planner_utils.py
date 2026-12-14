@@ -56,6 +56,6 @@ def global_trajectory_to_states(
 
 
 def load_checkpoint(checkpoint: str):
-    ckpt = torch.load(checkpoint, map_location=torch.device("cpu"))
+    ckpt = torch.load(checkpoint, map_location=torch.device("cpu"), weights_only=False)
     state_dict = {k.replace("model.", ""): v for k, v in ckpt["state_dict"].items()}
     return state_dict

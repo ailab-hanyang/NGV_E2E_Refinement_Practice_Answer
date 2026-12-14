@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from natten import NeighborhoodAttention1D
+from .neighborhood_attention import NeighborhoodAttention1D
 from timm.models.layers import DropPath
 
 

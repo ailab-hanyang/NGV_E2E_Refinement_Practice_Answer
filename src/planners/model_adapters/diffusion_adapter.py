@@ -96,7 +96,7 @@ class DiffusionModelAdapter(PlannerModelAdapter):
         self._route_roadblock_ids = initialization.route_roadblock_ids
 
         if self._ckpt_path is not None:
-            state_dict = torch.load(self._ckpt_path, map_location=self._device_str)
+            state_dict = torch.load(self._ckpt_path, map_location=self._device_str, weights_only=False)
             if self._enable_ema:
                 state_dict = state_dict["ema_state_dict"]
             elif "model" in state_dict.keys():
