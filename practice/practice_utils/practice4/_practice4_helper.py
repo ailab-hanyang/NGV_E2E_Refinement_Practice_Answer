@@ -153,6 +153,23 @@ def setup_korean_font(verbose: bool = True) -> Optional[str]:
     return picked
 
 
+def _log_ticks(ax) -> None:
+    """로그 눈금(10⁻⁴ 등)을 한글 폰트가 아니라 수식 폰트로 쓴다.
+
+    기본 로그 눈금은 한글 폰트로 그려지는데, NanumGothic 같은 한글 폰트에는 마이너스(−, U+2212)가
+    없어 "does not have a glyph for '\\u2212'" 경고가 나고 지수의 − 가 빠진다.
+    `axes.unicode_minus` 는 로그 눈금에는 듣지 않는다. `set_yscale("log")` 뒤에 부른다.
+    """
+    from matplotlib.ticker import LogFormatterSciNotation
+
+    class _MathFont(LogFormatterSciNotation):
+        def __call__(self, x, pos=None):
+            return super().__call__(x, pos).replace(r"\mathdefault", "")
+
+    ax.yaxis.set_major_formatter(_MathFont())
+    ax.yaxis.set_minor_formatter(_MathFont(labelOnlyBase=False))
+
+
 # ---------------------------------------------------------------------------
 # 시나리오 (practice3 와 같다)
 # ---------------------------------------------------------------------------
@@ -635,6 +652,7 @@ def plot_distributions(records: Sequence[dict], title: str = "라벨 분포 — 
             if np.isfinite(b):
                 ax.axvline(b, ls="--", color=BOUND, lw=1)
         ax.set_yscale("log")
+        _log_ticks(ax)
         name, unit = CRITERIA[key]
         rate_b = 100.0 * np.mean([r["before"]["violations"][key] for r in records])
         rate_a = 100.0 * np.mean([(r["after"] or r["before"])["violations"][key] for r in records])
@@ -784,6 +802,7 @@ def plot_convergence(iters: Sequence[dict], title: str = ""):
     for k, colour in ((1, STAGE), (0, CLEAN), (3, "#8f5bd6")):
         r = np.maximum([it["residuals"][k] for it in iters], 1e-12)   # 0 은 로그 눈금에 못 그려 1e-12 로 둔다
         axes[1].semilogy(n, r, "o-", color=colour, lw=2, ms=5, label=f"{RESIDUALS[k]} 잔차")
+    _log_ticks(axes[1])
     axes[1].set_title("잔차 — 0 에 가까울수록 해의 조건을 만족한다")
     axes[1].legend(fontsize=8)
     from matplotlib.ticker import MaxNLocator
@@ -809,7 +828,7 @@ def plot_speed_reference(prep: dict, limit_time, title: str = ""):
     fig, axes = plt.subplots(1, 2, figsize=(14, 4.2), sharey=True)
     ax = axes[0]
     ax.step(t, show(limit_time), where="post", color=RAW, lw=2, label="제한속도 (원본 라벨이 그 시각에 있던 위치)")
-    ax.plot(t, show(prep["limit_position"]), color=STAGE, lw=1.5, ls=":", label="③-1 그 시각에 있을 위치의 제한속도 − 여유")
+    ax.plot(t, show(prep["limit_position"]), color=STAGE, lw=1.5, ls=":", label="③-1 그 시각에 있을 위치의 제한속도 - 여유")
     ax.plot(t, show(prep["limit_swept"]), color=STAGE, lw=1.5, label="③-2 backward sweep")
     ax.plot(t, show(prep["effective_limit"]), color=BOUND, lw=1.5, ls="--", label="③-3 forward pass 로 다시 읽은 최종 상한")
     ax.set_title("속도 상한 만들기")
@@ -890,7 +909,7 @@ def plot_speed_step(original, previous, current, title: str, names=("원본", "�
     ax_d.fill_between(t, np.nan_to_num(diff), 0, step="mid", color=CLEAN, alpha=0.5, lw=0)
     if not n:
         ax_d.text(0.5, 0.5, "바뀐 단계 없음", transform=ax_d.transAxes, ha="center", va="center", color=BOUND)
-    ax_d.set_ylabel("이번 − 이전\n[m/s]", fontsize=9)
+    ax_d.set_ylabel("이번 - 이전\n[m/s]", fontsize=9)
     ax_d.set_xlabel("t [s]")
     for a in (ax, ax_d):
         a.grid(alpha=0.3)

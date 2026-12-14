@@ -28,33 +28,37 @@ ML planner 는 사람이 운전한 주행 로그를 흉내 내도록 학습됩�
 
 ### 준비 1. conda 설치
 
-실습 환경을 담을 conda 를 설치합니다. 먼저 git, curl, unzip 이 없다면 설치합니다.
+실습 환경을 담을 conda 를 Miniforge 로 설치합니다. 먼저 git, curl, unzip 이 없다면 설치합니다.
 
 ```bash
 sudo apt update
-sudo apt install git curl unzip
+sudo apt install -y git curl unzip
 ```
 
 이미 `conda` 가 있다면 아래는 건너뛰세요. 마지막 줄이 셸을 다시 열어 주므로, 이후부터 `conda` 명령을
 쓸 수 있습니다.
 
 ```bash
-curl -fsSL -o /tmp/miniconda.sh \
-    https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
-bash /tmp/miniconda.sh -b -p "$HOME/miniconda3" && rm -f /tmp/miniconda.sh
-"$HOME/miniconda3/bin/conda" init bash && exec bash
+curl -fsSL -o /tmp/miniforge.sh \
+    https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
+bash /tmp/miniforge.sh -b -p "$HOME/miniforge3" && rm -f /tmp/miniforge.sh
+"$HOME/miniforge3/bin/conda" init bash && exec bash
 ```
 
 ### 준비 2. 실습 환경 만들기
 
-실습용 가상환경을 만들고 Jupyter 커널로 등록합니다. 그래프 라벨이 한글이라 한글 폰트도 함께
-설치합니다. 폰트가 없으면 글자가 빈 네모(□)로 나옵니다.
+실습용 가상환경을 만들고, 실습에 쓰는 파이썬 패키지(`requirements.txt`)를 설치한 뒤 Jupyter 커널로
+등록합니다. 그래프 라벨이 한글이라 한글 폰트도 함께 설치합니다. 폰트가 없으면 글자가 빈 네모(□)로
+나옵니다.
+
+저장소 폴더에서 아래를 그대로 붙여 넣습니다. 패키지 설치는 torch 를 받느라 10분쯤 걸립니다.
 
 ```bash
-sudo apt install fonts-nanum
-conda create -n e2e_refinement python=3.9.25 pip==24.0
+sudo apt install -y fonts-nanum
+conda create -y -n e2e_refinement -c conda-forge --override-channels python=3.9.23 pip==24.0
 conda activate e2e_refinement
-conda install jupyterlab ipykernel
+conda install -y -c conda-forge --override-channels jupyterlab ipykernel
+python -m pip install -r requirements.txt
 python -m ipykernel install --user --name e2e_refinement --display-name "E2E Refinement"
 ```
 
@@ -63,7 +67,7 @@ python -m ipykernel install --user --name e2e_refinement --display-name "E2E Ref
 ### 준비 3. 주행 로그와 모델 받기
 
 시뮬레이션에 쓰는 주행 로그, 지도, 모델 체크포인트는 용량이 커서 저장소에 넣지 않았습니다.
-[Google Drive](https://drive.google.com/drive/folders/1hs00MrH0mUzjIZvrRQfZwG0VNuaWofE9?usp=sharing)
+[Google Drive](https://drive.google.com/file/d/1J-VvtUWl7XxP8E7ivUnwGhGKpFPnuuwC/view?usp=drive_link)
 에서 `data.zip`(약 1.6 GB)을 받아 저장소 루트에 두고 압축을 풉니다. 저장소의 빈 `data/` 폴더 안에
 `db`, `maps`, `model` 이 채워집니다.
 
@@ -73,9 +77,10 @@ unzip -o data.zip
 
 ### 그다음은 실습 0 노트북이
 
-[실습 0](practice/practice0_environment_setting.ipynb) 노트북을 열고 위에서부터 실행하면 파이썬 패키지,
-acados, MPC 솔버가 설치됩니다. 데이터가 제자리에 있는지, 시뮬레이션이 제대로 도는지도 짧은 시험 주행으로
-함께 확인합니다. 여기까지 통과하면 실습 1 부터 시작할 수 있습니다.
+[실습 0](practice/practice0_environment_setting.ipynb) 노트북을 열고 위에서부터 실행하면 남은 패키지와
+acados, MPC 솔버가 설치됩니다. 준비 2 에서 설치한 패키지는 이미 있다고 나오고 넘어갑니다. 데이터가
+제자리에 있는지, 시뮬레이션이 제대로 도는지도 짧은 시험 주행으로 함께 확인합니다. 여기까지 통과하면
+실습 1 부터 시작할 수 있습니다.
 
 ## 실습별 교육 내용
 

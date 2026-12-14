@@ -100,7 +100,7 @@ def conda_base() -> str | None:
                              capture_output=True, text=True)
         if out.returncode == 0:
             return out.stdout.strip()
-    for c in (Path.home() / "miniconda3", Path.home() / "anaconda3", Path("/opt/conda")):
+    for c in (Path.home() / "miniforge3", Path.home() / "miniconda3", Path.home() / "anaconda3", Path("/opt/conda")):
         if (c / "etc/profile.d/conda.sh").exists():
             return str(c)
     return None

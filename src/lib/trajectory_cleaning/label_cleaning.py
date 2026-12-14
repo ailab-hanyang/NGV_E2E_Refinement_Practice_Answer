@@ -288,7 +288,7 @@ class LabelCleaner:
 
     def clean(self, scenario, anchor, future) -> dict:
         """:return: dict — future(고친 또는 원래 라벨), status, before, after, red, s_stop, result"""
-        from trajectory_cleaning.cleaningMPC.mpc_utils import run_mpc_cleaning_pipeline
+        from trajectory_cleaning.cleaningMPC.mpc_utils import STOP_HOLD_SPEED, run_mpc_cleaning_pipeline
         from src.planners.evaluator.evaluate_functions import get_speed_limits
 
         history = list(scenario.get_ego_past_trajectory(
@@ -319,11 +319,15 @@ class LabelCleaner:
             red = out["red"]
             stop_dist = braking_distance(current[3], current[4],
                                          self.speed_mpc.min_acceleration, self.speed_mpc.max_jerk)
-            # 정지선 앞에서 멈출 수 있을 때만 정지 제약을 건다. 못 멈추면(이미 교차로 안,
+            # 달리고 있으면 정지선 앞에서 멈출 수 있을 때만 정지 제약을 건다. 못 멈추면(이미 교차로 안,
             # 너무 가까움) 제약이 infeasible 해지므로 걸지 않고, 학습 마스크에 맡긴다.
             red["reachable"] = stop_dist <= red["s_stop"] - STOP_MARGIN
             if red["reachable"]:
                 out["s_stop"] = red["s_stop"]
+            elif current[3] < STOP_HOLD_SPEED:
+                # 지금 서 있으면 멈출 거리가 필요 없다. 정지선에 이미 닿아 있어도 그 자리에 서 있게 한다
+                # (mpc_utils.prepare_speed_reference). s 상한은 지금 제동 거리보다 짧으면 풀 수 없어 그만큼 둔다.
+                out["s_stop"] = stop_dist + STOP_MARGIN
             elif not any(out["before"]["violations"].values()):
                 out["status"] = "red_unreachable"
                 return out
