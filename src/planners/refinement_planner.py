@@ -182,7 +182,9 @@ class RefinementPlanner(AbstractPlanner):
         self._eval_dt = float(eval_dt)
         self._eval_num_frames = int(eval_num_frames)
 
-        self._imgs: List[np.ndarray] = []
+        self._video_writer = None
+        self._last_img: Optional[np.ndarray] = None  # 노트북에서 마지막 장면을 보여 줄 때 쓴다
+        self._n_frames = 0
         self._feature_building_runtimes: List[float] = []
         self._inference_runtimes: List[float] = []
 
@@ -243,6 +245,14 @@ class RefinementPlanner(AbstractPlanner):
         self._scene_render.scenario_manager = self._scenario_manager
         self.video_dir = Path(self._save_dir) if self._save_dir else Path(os.getcwd())
         self.video_dir.mkdir(exist_ok=True, parents=True)
+        self._close_video()  # 앞 시나리오가 중간에 끝나 열려 있던 파일
+
+    def __getstate__(self) -> dict:
+        # simulation log 가 planner 를 pickle 하는데, 열린 mp4 writer 는 pickle 할 수 없다.
+        state = self.__dict__.copy()
+        state["_video_writer"] = None
+        state["_last_img"] = None
+        return state
 
     def name(self) -> str:
         """Inherited, see superclass."""
@@ -351,35 +361,28 @@ class RefinementPlanner(AbstractPlanner):
         )
 
     def generate_planner_report(self, clear_stats: bool = True) -> PlannerReport:
-        """시나리오가 끝날 때 한 번 불린다. 모아 둔 프레임을 mp4 로 저장한다.
-
-        스텝마다 저장하면 매번 재인코딩이 일어나 크게 느려지므로 여기서 한 번에 쓴다.
-        """
+        """시나리오가 끝날 때 한 번 불린다. 스텝마다 이어 쓴 mp4 를 닫는다."""
         report = MLPlannerReport(
             compute_trajectory_runtimes=self._compute_trajectory_runtimes,
             feature_building_runtimes=self._feature_building_runtimes,
             inference_runtimes=self._inference_runtimes,
         )
 
-        # 영상 저장은 시나리오가 끝날 때 한 번만 한다.
-        if self._render and self._imgs:
-            import imageio
-
-            path = (
-                self.video_dir
-                / f"{self._scenario.log_name}_{self._scenario.token}.mp4"
-            )
-            imageio.mimsave(path, self._imgs, fps=10)
-            logger.info("video saved to %s", path)
+        self._close_video()
 
         if clear_stats:
             self._compute_trajectory_runtimes: List[float] = []
             self._feature_building_runtimes = []
             # 시나리오 간 누적 방지 — worker 가 여러 시나리오를 순차 처리한다.
             self._inference_runtimes = []
-            self._imgs.clear()
 
         return report
+
+    def _close_video(self) -> None:
+        if self._video_writer is not None:
+            self._video_writer.close()
+            self._video_writer = None
+            logger.info("video saved to %s", self._video_path)
 
     # ------------------------------------------------------------------
     # [2] Smoothing — 저역통과 필터
@@ -726,7 +729,17 @@ class RefinementPlanner(AbstractPlanner):
             },
             return_img=True,
         )
-        self._imgs.append(img)
+        if self._video_writer is None:
+            import imageio
+
+            self._video_path = (
+                self.video_dir / f"{self._scenario.log_name}_{self._scenario.token}.mp4"
+            )
+            self._video_writer = imageio.get_writer(self._video_path, fps=10)
+            self._n_frames = 0
+        self._video_writer.append_data(img)
+        self._last_img = img
+        self._n_frames += 1
 
         if self._save_png and scores[ML].final < self._png_score_below:
             out = (
