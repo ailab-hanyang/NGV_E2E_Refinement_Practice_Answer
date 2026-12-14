@@ -47,18 +47,25 @@ bash /tmp/miniforge.sh -b -p "$HOME/miniforge3" && rm -f /tmp/miniforge.sh
 
 ### 준비 2. 실습 환경 만들기
 
-실습용 가상환경을 만들고, 실습에 쓰는 파이썬 패키지(`requirements.txt`)를 설치한 뒤 Jupyter 커널로
-등록합니다. 그래프 라벨이 한글이라 한글 폰트도 함께 설치합니다. 폰트가 없으면 글자가 빈 네모(□)로
-나옵니다.
+먼저 저장소를 받고, `script/` 폴더의 설치 스크립트에 실행 권한을 줍니다.
 
-저장소 폴더에서 아래를 그대로 붙여 넣습니다. 패키지 설치는 torch 를 받느라 10분쯤 걸립니다.
+```bash
+git clone https://github.com/ailab-hanyang/NGV_E2E_Refinement_Practice_Answer.git
+cd NGV_E2E_Refinement_Practice_Answer
+chmod +x script/*
+```
+
+이어서 실습용 가상환경을 만들고 Jupyter 커널로 등록합니다. 실습에 쓰는 파이썬 패키지(`requirements.txt`)는
+실습 0 노트북이 설치하므로 여기서는 넣지 않습니다. 그래프 라벨이 한글이라 한글 폰트도 함께 설치합니다.
+폰트가 없으면 글자가 빈 네모(□)로 나옵니다.
+
+저장소 폴더에서 아래를 그대로 붙여 넣습니다.
 
 ```bash
 sudo apt install -y fonts-nanum
 conda create -y -n e2e_refinement -c conda-forge --override-channels python=3.9.23 pip==24.0
 conda activate e2e_refinement
 conda install -y -c conda-forge --override-channels jupyterlab ipykernel
-python -m pip install -r requirements.txt
 python -m ipykernel install --user --name e2e_refinement --display-name "E2E Refinement"
 ```
 
@@ -77,8 +84,8 @@ unzip -o data.zip
 
 ### 그다음은 실습 0 노트북이
 
-[실습 0](practice/practice0_environment_setting.ipynb) 노트북을 열고 위에서부터 실행하면 남은 패키지와
-acados, MPC 솔버가 설치됩니다. 준비 2 에서 설치한 패키지는 이미 있다고 나오고 넘어갑니다. 데이터가
+[실습 0](practice/practice0_environment_setting.ipynb) 노트북을 열고 위에서부터 실행하면 파이썬 패키지와
+acados, MPC 솔버가 설치됩니다. 패키지 설치는 torch 를 받느라 10분쯤 걸립니다. 데이터가
 제자리에 있는지, 시뮬레이션이 제대로 도는지도 짧은 시험 주행으로 함께 확인합니다. 여기까지 통과하면
 실습 1 부터 시작할 수 있습니다.
 
