@@ -15,13 +15,13 @@ cd "${REPO_ROOT}"
 
 # 0) conda — 없을 때만 설치한다. -b -p 가 없으면 라이선스 동의에서 멈춘다.
 if ! command -v conda >/dev/null 2>&1; then
-    echo "=== miniconda 설치 (${HOME}/miniconda3) ==="
-    INSTALLER="/tmp/Miniconda3-latest-Linux-x86_64.sh"
+    echo "=== Miniforge 설치 (${HOME}/miniforge3) ==="
+    INSTALLER="/tmp/Miniforge3-Linux-x86_64.sh"
     curl -fsSL -o "${INSTALLER}" \
-        https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
-    bash "${INSTALLER}" -b -p "${HOME}/miniconda3"
+        https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
+    bash "${INSTALLER}" -b -p "${HOME}/miniforge3"
     rm -f "${INSTALLER}"
-    export PATH="${HOME}/miniconda3/bin:${PATH}"
+    export PATH="${HOME}/miniforge3/bin:${PATH}"
 fi
 
 # conda activate 는 셸 함수라 이 줄이 있어야 스크립트 안에서 동작한다.
@@ -35,7 +35,7 @@ if conda env list | awk '{print $1}' | grep -qx "${ENV_NAME}"; then
     echo "=== conda 환경 '${ENV_NAME}' 재사용 ==="
 else
     echo "=== conda 환경 '${ENV_NAME}' 생성 ==="
-    conda create -n "${ENV_NAME}" python=3.9 pip=24.0 -y
+    conda create -n "${ENV_NAME}" -c conda-forge --override-channels python=3.9.23 pip=24.0 -y
 fi
 conda activate "${ENV_NAME}"
 echo "python : $(python -V 2>&1)  ($(which python))"
