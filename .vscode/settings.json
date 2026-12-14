@@ -35,5 +35,10 @@
   "files.exclude": {
     "**/__pycache__": true,
     "**/.ipynb_checkpoints": true
+  },
+
+  // 강의 화면에서 드래그로 선택한 영역이 잘 보이도록 선택 배경을 밝게 한다.
+  "workbench.colorCustomizations": {
+    "editor.selectionBackground": "#ffffff2e"
   }
 }
