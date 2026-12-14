@@ -7,7 +7,7 @@ nuPlan EgoState 와 이 배열 사이의 변환은 src/lib/trajectory_cleaning/l
 
 바뀐 점은 하나다: run_mpc_cleaning_pipeline(s_stop=...) — 빨간불 정지선까지의 진행 거리를
 받아 (1) 정지선 앞에서 멈추는 속도 기준(stop_line_reference)을 만들고 (2) SpeedMPC 의
-s 상한으로 넘긴다(신호 인과성 개선).
+s 상한으로 넘긴다(신호 인과성 개선). 지금 서 있는 라벨은 (1) 대신 그 자리에 서 있게 한다.
 """
 
 import numpy as np
@@ -221,6 +221,10 @@ def resample_trajectory(
     ])
 
     return resampled_trajectory
+
+
+#: 빨간불 앞에서 이보다 느리면 서 있는 것으로 보고 출발시키지 않는다 [m/s]. clean_stationary 의 qs_thresh 와 같다.
+STOP_HOLD_SPEED = 0.1
 
 
 def stop_line_reference(v_ref: np.ndarray, v0: float, s_stop: float,
@@ -480,12 +484,19 @@ def prepare_speed_reference(current_state: np.ndarray, reference_trajectory_orig
 
     s_ref_correction = s_original
     if s_stop is not None:
-        # 신호 인과성: s 상한만 걸면 QP 가 로그 속도를 끝까지 따라가다 지평선 끝에서 정지선에
-        # "닿기만" 하는 해를 낸다. 정지선 앞에서 멈추는 속도 기준을 같이 준다.
-        v_ref_clamped = np.minimum(v_ref_clamped, stop_line_reference(
-            v_ref_clamped, v0, s_stop,
-            decel=abs(speed_mpc_solver.min_acceleration) * braking_ratio,
-            max_accel=speed_mpc_solver.max_acceleration, dt=dt))
+        if v0 < STOP_HOLD_SPEED:
+            # 빨간불 앞에 서 있으면 출발할 까닭(초록불)이 입력에 없다. 정지선까지 남은 거리를 쓰지 않고
+            # 그 자리에 서 있게 한다. 상한 0 은 SpeedMPC.stage_bounds 가 v_recover 아래로는 내리지 않으므로,
+            # 추종 목표 0 이 해를 0 에 묶는다.
+            v_ref_clamped = np.zeros_like(v_ref_clamped)
+            effective_limit = np.zeros_like(effective_limit)
+        else:
+            # 신호 인과성: s 상한만 걸면 QP 가 로그 속도를 끝까지 따라가다 지평선 끝에서 정지선에
+            # "닿기만" 하는 해를 낸다. 정지선 앞에서 멈추는 속도 기준을 같이 준다.
+            v_ref_clamped = np.minimum(v_ref_clamped, stop_line_reference(
+                v_ref_clamped, v0, s_stop,
+                decel=abs(speed_mpc_solver.min_acceleration) * braking_ratio,
+                max_accel=speed_mpc_solver.max_acceleration, dt=dt))
 
         # 이 기준은 이미 위치(s)를 따라 만든 것이라, SpeedMPC 의 시간→위치 v_ref 보정을 끈다.
         s_ref_correction = None
