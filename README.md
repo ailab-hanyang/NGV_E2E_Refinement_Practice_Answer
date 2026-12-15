@@ -15,6 +15,39 @@ ML planner 는 사람의 주행 로그를 흉내 내도록 학습됩니다. 그�
 
 모델은 **PLUTO** 와 **Diffusion Planner** 를 씁니다. 실습은 0 번부터 순서대로 진행하며, 자세한 설명은 각 노트북에 있습니다.
 
+## 디렉토리 구조
+
+```
+NGV_E2E_Refinement_Practice_Answer/
+├── config/                         실습에 쓰는 Hydra 설정
+│   ├── planner/                    refinement_planner.yaml + model_adapter/{pluto,diffusion}
+│   └── scenario_filter/            실습 시나리오 목록 (practice_scenarios 등)
+├── data/                           data.zip 을 풀어 채운다
+│   ├── db/                         주행 로그 5개
+│   ├── maps/                       nuPlan 지도
+│   ├── model/                      모델 체크포인트
+│   └── exp/                        시뮬레이션 실행 결과
+├── practice/                       실습 노트북과 정답본(*_ans), 빈칸 해설(BLANKS.md)
+│   ├── assets/                     노트북 그림
+│   └── practice_utils/             실습별 헬퍼
+├── script/                         환경 구성 · 빌드 · 실행 스크립트
+├── src/                            실습 코드
+│   ├── planners/
+│   │   ├── refinement_planner.py   실습 2·3 에서 쓰는 planner (모델 추론 → 후처리 → 궤적)
+│   │   ├── model_adapters/         PLUTO · Diffusion Planner 를 planner 에 연결하는 어댑터
+│   │   ├── evaluator/              nuPlan 공식 지표 채점기
+│   │   └── utils/                  MPC 솔버 호출부 (mpc_interface.py)
+│   ├── feature_builders/           모델 입력 생성 + 렌더러
+│   ├── models/
+│   │   ├── pluto/                  PLUTO 모델
+│   │   └── diffusion_planner/      Diffusion Planner 모델
+│   └── lib/
+│       ├── nuplan/                 nuPlan devkit — 시뮬레이션 구성 요소의 설정이 여기 있다
+│       ├── trajectory_refinement/  궤적 후처리 MPC 솔버 (acados 는 실습 0 에서 여기에 설치된다)
+│       └── trajectory_cleaning/    학습 데이터 클리닝 MPC (실습 4)
+└── run_simulation.py               nuPlan 시뮬레이션 실행 진입점
+```
+
 ## 환경 구성
 
 아래 준비 1~3 은 직접 실행하고, 나머지 설치와 확인은 [실습 0](practice/practice0_environment_setting.ipynb) 노트북이 합니다.
