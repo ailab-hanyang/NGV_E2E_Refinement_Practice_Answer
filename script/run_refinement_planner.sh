@@ -5,7 +5,7 @@
 #   ADAPTER        pluto | diffusion               (기본 pluto)
 #   DRIVING_POLICY ml | smooth | refine            (기본 ml)
 #   FILTER         config/scenario_filter/ 의 이름 (기본 practice_scenarios)
-#   NUM_WORKER     0 이면 sequential, 1 이상이면 ray_distributed 워커 수 (기본 8)
+#   NUM_WORKER     0 이면 sequential, 1 이상이면 ray_distributed 워커 수 (기본 3)
 #
 # 환경변수로 주는 것 (위치 인자를 늘리면 VIDEO_SAVE_DIR 자리가 밀리므로):
 #   SMOOTHING            none | zerophase | causal | savgol   (기본 none)
@@ -24,7 +24,7 @@ source "$(dirname "$0")/nuplan_env.sh"
 ADAPTER=${1:-pluto}
 DRIVING_POLICY=${2:-ml}
 FILTER=${3:-practice_scenarios}
-NUM_WORKER=${4:-8}
+NUM_WORKER=${4:-3}
 VIDEO_SAVE_DIR=${5:-videos/${ADAPTER}_${DRIVING_POLICY}}
 
 SMOOTHING=${SMOOTHING:-none}
