@@ -359,7 +359,7 @@ def run_sim(
     adapter: str = "pluto",
     scenario_filter: str = "practice_scenarios",
     limit: Optional[int] = None,
-    n_workers: int = 6,
+    n_workers: int = 3,
     video_dir: str = "videos",
     mode: str = "reuse",
 ) -> Path:
