@@ -140,7 +140,11 @@ def resample_trajectory(
     for i in range(1, N):
         dx = original_trajectory[i, 0] - original_trajectory[i-1, 0]
         dy = original_trajectory[i, 1] - original_trajectory[i-1, 1]
-        s_original[i] = s_original[i-1] + np.sqrt(dx**2 + dy**2)
+        # TODO: 원본 경로의 i번째 점까지 누적 거리 s_original[i] [m]를 계산하세요.
+        # dx와 dy는 직전 점에서 현재 점으로 이동한 x, y 방향의 좌표 차이 [m]입니다.
+        # dx와 dy를 각각 제곱하여 더한 뒤 np.sqrt로 두 점 사이의 직선 거리를 구하세요.
+        # 이 구간의 거리를 직전 누적 거리 s_original[i - 1]에 더하세요.
+        s_original[i] = s_original[i - 1] + abs(dx) + abs(dy)  # 실습용 임시 계산
 
     # Step 2: Remove duplicate distance values for stable interpolation
     # Find indices where distance increases by at least MIN_DISTANCE
@@ -166,8 +170,15 @@ def resample_trajectory(
     # s_new[i] = integral of v from 0 to t_i
     s_new = np.zeros(N)
     for i in range(1, N):
-        # Trapezoidal integration
-        s_new[i] = s_new[i-1] + 0.5 * (new_speed_profile[i-1] + new_speed_profile[i]) * dt
+        # TODO: 사다리꼴 적분으로 i번째 시점의 누적 이동 거리 s_new[i] [m]를 구하세요.
+        # s_new[i - 1]은 직전 시점까지의 누적 거리 [m]입니다.
+        # new_speed_profile[i - 1]은 이 구간의 시작 속도 [m/s]입니다.
+        # new_speed_profile[i]는 이 구간의 끝 속도 [m/s]입니다.
+        # dt는 두 시점 사이의 시간 간격 [s]입니다.
+        # 1. 시작 속도와 끝 속도를 더하고 2로 나눠 평균 속도를 구하세요.
+        # 2. 평균 속도에 dt를 곱해 이 구간에서 이동한 거리를 구하세요.
+        # 3. 이동 거리를 s_new[i - 1]에 더해 s_new[i]에 저장하세요.
+        s_new[i] = s_new[i - 1] + new_speed_profile[i - 1] * dt  # 실습용 임시 계산
 
     # Step 4: Identify within-range and beyond-range points
     s_max = s_original_valid[-1]
@@ -241,7 +252,11 @@ def stop_line_reference(v_ref: np.ndarray, v0: float, s_stop: float,
     s, v = 0.0, float(v0)
 
     for i in range(len(v_ref)):
-        v_cap = np.sqrt(2.0 * decel * max(s_stop - margin - s, 0.0))
+        # TODO: 남은 거리 안에서 감속해 멈출 수 있는 속도 v_cap [m/s]을 계산하세요.
+        # s_stop은 정지선까지의 거리, s는 지금까지 진행한 거리입니다.
+        # 정지선 앞에 남겨 둘 여유 거리 margin [m]도 빼고, 남은 거리가 음수면 0 m로 처리하세요.
+        # decel은 양수인 감속 크기 [m/s²]입니다. 일정하게 감속할 때의 정지 거리 v² / (2 * decel)을 활용하세요.
+        v_cap = 0.0  # 실습용 임시값
         v = float(np.clip(min(v_ref[i], v_cap), v - decel * dt, v + max_accel * dt))
         v = max(v, 0.0)
         s += v * dt
@@ -291,15 +306,21 @@ class MPCCleaningResult:
 # ---------------------------------------------------------------------------
 def initial_speed_state(current_state: np.ndarray, speed_mpc_solver):
     """현재 속도·가속도. :return: v0, a0(solver 한계 안으로 자른 값), a0_original"""
-    v0 = max(float(current_state[3]), 0.0)  # Clamp to non-negative (sensor noise can cause tiny negatives)
+    # TODO 1: 초기 속도 v0 [m/s]가 0 이상이 되도록 보정하세요.
+    # current_state[3]은 현재 속도입니다. float으로 변환하고, 음수면 0.0으로 두세요.
+    # 0 이상인 속도는 그대로 사용하세요.
+    v0 = abs(float(current_state[3]))  # 실습용 임시 계산
 
     a0_original = float(current_state[4]) if len(current_state) > 4 else 0.0
     a0 = a0_original
     if v0 == 0.0 and a0 < 0.0:
         a0 = 0.0  # Prevent infeasibility: v1 = v0 + a0*dt < 0 violates v >= 0
 
-    # Clamp a0 to solver bounds to prevent initial state constraint infeasibility
-    a0 = np.clip(a0, speed_mpc_solver.min_acceleration, speed_mpc_solver.max_acceleration)
+    # TODO 2: 초기 종가속도 a0 [m/s²]를 SpeedMPC의 허용 범위로 제한하세요.
+    # a0는 위의 정지 조건을 적용한 값입니다. a0_original은 보정 전 기록값입니다.
+    # 하한은 speed_mpc_solver.min_acceleration, 상한은 speed_mpc_solver.max_acceleration입니다.
+    # np.clip으로 하한보다 작으면 하한, 상한보다 크면 상한으로 바꾸세요.
+    a0 = 0.0  # 실습용 임시값
 
     return v0, a0, a0_original
 
@@ -369,7 +390,11 @@ def position_speed_limit(v0: float, v_ref: np.ndarray, s_original: np.ndarray,
         s_ref_i = s_original[min(i, len(s_original) - 1)]
         s_lookup = max(s_est, s_ref_i)
         sl_at_pos = interpolate_speed_limits(np.array([s_lookup]), s_original, speed_limits)[0]
-        effective_limit[i] = sl_at_pos - margin
+        # TODO: i번째 스텝의 속도 상한 effective_limit[i] [m/s]을 계산하세요.
+        # sl_at_pos는 s_lookup 위치에서 조회한 제한속도 [m/s]입니다.
+        # margin은 제한속도보다 낮게 잡을 여유값 [m/s]입니다.
+        # sl_at_pos에서 margin을 빼고 그 값을 effective_limit[i]에 저장하세요.
+        effective_limit[i] = sl_at_pos  # 실습용 임시값
 
         v_est = float(v_ref[min(i, len(v_ref) - 1)])
 
@@ -450,7 +475,12 @@ def clamp_speed_reference(v_ref: np.ndarray, v0: float, effective_limit: np.ndar
         if v_ref[i] > effective_limit[i]:
             upper = effective_limit[i]
             lower = v_min_forward[i]
-            v_ref_clamped[i] = np.clip(v_ref[i], lower, max(upper, lower))
+            # TODO: 과속한 i번째 스텝의 추종 목표 v_ref_clamped[i] [m/s]를 계산하세요.
+            # v_ref[i]는 보정 전 목표 속도, upper는 속도 상한, lower는 제동 곡선의 속도 [m/s]입니다.
+            # np.clip으로 v_ref[i]를 lower 이상, upper 이하의 범위로 제한하세요.
+            # lower가 upper보다 크면 이 시점에는 제동 곡선만큼만 속도를 낮춰 lower를 목표로 사용하세요.
+            # 이 경우 np.clip에 넘길 위쪽 경계도 lower로 잡으면 됩니다.
+            v_ref_clamped[i] = upper  # 실습용 임시값
 
     return v_ref_clamped
 
